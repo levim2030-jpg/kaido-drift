@@ -15,6 +15,9 @@ var THEMES = {
   touge:{ sky:['#1c2140','#e8875a','#2a2a30'], fog:'#4a3f55', fogD:[60,520], ground:'#2c3a24', sun:'#ffb27a', sunI:1.3, hemi:['#9aa6ff','#2a2418',0.55], night:false, wall:'rail', tree:'pine' },
   sakura:{ sky:['#4f8fe0','#cfe6ff','#5a6b4a'], fog:'#c8dcf0', fogD:[120,800], ground:'#4c7a35', sun:'#fff3e0', sunI:2.0, hemi:['#cfe6ff','#4c5a3a',0.75], night:false, wall:'tirewall', tree:'sakura' },
   docks:{ sky:['#03050c','#1a2440','#05060a'], fog:'#0b1020', fogD:[40,420], ground:'#2d2f33', sun:'#8aa2ff', sunI:0.35, hemi:['#3b4a7a','#0c0c10',0.35], night:true, wall:'concrete', tree:'none' },
+  city:{ sky:['#05060f','#2a1a4a','#07070c'], fog:'#140f28', fogD:[50,480], ground:'#26272c', sun:'#9aa6ff', sunI:0.3, hemi:['#5a4a9a','#0c0c12',0.4], night:true, wall:'concrete', tree:'none' },
+  desert:{ sky:['#3f86d8','#f6d7a0','#b07a48'], fog:'#e8c99a', fogD:[150,900], ground:'#c9a46a', sun:'#fff0d0', sunI:2.2, hemi:['#ffe7c2','#8a5a30',0.8], night:false, wall:'tirewall', tree:'none' },
+  snow:{ sky:['#0e1630','#5a6fa8','#1a2030'], fog:'#9fb0d0', fogD:[50,460], ground:'#e8eef6', sun:'#cfe0ff', sunI:1.0, hemi:['#c8d8ff','#6a7a90',0.7], night:false, wall:'rail', tree:'pine' },
   lot:{ sky:['#2b2f52','#f0a070','#2a2a2e'], fog:'#6a5a6a', fogD:[120,600], ground:'#3a3c40', sun:'#ffc89a', sunI:1.3, hemi:['#a8b0ff','#3a3430',0.6], night:false, wall:'tirewall', tree:'none' }
 };
 KD.THEMES = THEMES;
@@ -97,7 +100,7 @@ KD.buildTrack = function(def){
   function groundH(x, z){
     var n = nearestGlobal(x, z, 2), base = H[n.i] - 0.5, d = n.d;
     var f = fbm(x*0.012, z*0.012);
-    if (def.theme==='touge') return base + Math.max(0, d-wallOff-6)*0.5*(f*0.9+0.25) + Math.max(0,d-wallOff-6)*0.15;
+    if (def.theme==='touge' || def.theme==='snow') return base + Math.max(0, d-wallOff-6)*0.5*(f*0.9+0.25) + Math.max(0,d-wallOff-6)*0.15;
     return base + Math.max(0, d-wallOff-45)*0.06*(f+0.6);
   }
   trk.groundH = groundH;
@@ -206,9 +209,40 @@ function scenery(trk, group){
       crane.position.set(X[q4]+TZ[q4]*(wo+40), -0.5, Z[q4]-TX[q4]*(wo+40)); crane.rotation.y = trk.HD[q4]; group.add(crane);
     }
   }
+  function latDist(x, z){ var best = 1e9; for (var li=0; li<N; li+=2){ var dx = X[li]-x, dz = Z[li]-z, d = dx*dx + dz*dz; if (d < best) best = d; } return Math.sqrt(best); }
+  if (def.theme==='city'){
+    // downtown blocks with lit windows on both sides of the street
+    var wc = document.createElement('canvas'); wc.width = 64; wc.height = 128; var wg = wc.getContext('2d'); wg.fillStyle = '#0c0d14'; wg.fillRect(0,0,64,128);
+    for (var wy=4; wy<128; wy+=8) for (var wx=4; wx<64; wx+=8){ if (Math.random() < 0.45){ wg.fillStyle = ['#ffd58a','#9fd3ff','#ffffff','#ff9ad5'][Math.floor(Math.random()*4)]; wg.globalAlpha = 0.5 + Math.random()*0.5; wg.fillRect(wx, wy, 5, 4); wg.globalAlpha = 1; } }
+    var wtex = new T.CanvasTexture(wc); wtex.wrapS = wtex.wrapT = T.RepeatWrapping; wtex.encoding = T.sRGBEncoding; wtex.repeat.set(2, 3);
+    var bm = new T.MeshStandardMaterial({ color:0x1a1c26, emissive:0xffffff, emissiveMap:wtex, emissiveIntensity:0.9, roughness:0.8, map:wtex });
+    var nb = 140, bmesh = new T.InstancedMesh(new T.BoxGeometry(1,1,1), bm, nb), dm = new T.Object3D(), rb = mulberry(7), placed2 = 0;
+    for (var bi=0; bi<nb*3 && placed2<nb; bi++){
+      var qb = Math.floor(rb()*N), sdb = rb()<0.5?-1:1, ob = wo + 9 + rb()*30, bx = X[qb] + TZ[qb]*ob*sdb, bz = Z[qb] - TX[qb]*ob*sdb;
+      if (latDist(bx, bz) < wo + 6) continue;
+      var bw = 10 + rb()*14, bh = 12 + rb()*60, bd = 10 + rb()*14;
+      dm.position.set(bx, bh/2 - 0.5, bz); dm.rotation.set(0, trk.HD[qb], 0); dm.scale.set(bw, bh, bd); dm.updateMatrix(); bmesh.setMatrixAt(placed2++, dm.matrix);
+    }
+    bmesh.count = placed2; group.add(bmesh);
+    // neon signs
+    var neon = ['#ff2d55','#38e1ff','#b388ff','#ffd23f'];
+    for (var ni=0; ni<24; ni++){ var qn = Math.floor(ni*N/24), sdn = ni%2 ? 1 : -1, sgn = new T.Mesh(new T.PlaneGeometry(6, 1.6), new T.MeshBasicMaterial({ color:neon[ni%4] })); sgn.position.set(X[qn] + TZ[qn]*(wo+3)*sdn, 6 + (ni%3)*2, Z[qn] - TX[qn]*(wo+3)*sdn); sgn.rotation.y = trk.HD[qn] + (sdn>0 ? -Math.PI/2 : Math.PI/2); group.add(sgn); }
+  }
+  if (def.theme==='desert'){
+    // red rock formations and mesas
+    var rm2 = new T.MeshStandardMaterial({ color:0xb4532a, roughness:0.95, flatShading:true }), rr2 = mulberry(11);
+    var rocks = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), rm2, 160), dr = new T.Object3D(), np2 = 0;
+    for (var ri=0; ri<500 && np2<160; ri++){
+      var qr = Math.floor(rr2()*N), sdr = rr2()<0.5?-1:1, orr = wo + 8 + rr2()*120, rx = X[qr] + TZ[qr]*orr*sdr, rz = Z[qr] - TX[qr]*orr*sdr;
+      if (latDist(rx, rz) < wo + 5) continue;
+      var big = rr2() < 0.15, sc = big ? 14 + rr2()*20 : 1.5 + rr2()*5;
+      dr.position.set(rx, (big ? sc*0.8 : sc*0.4) - 0.5, rz); dr.rotation.set(rr2()*3, rr2()*3, rr2()*3); dr.scale.set(sc, big ? sc*1.8 : sc*0.8, sc); dr.updateMatrix(); rocks.setMatrixAt(np2++, dr.matrix);
+    }
+    rocks.count = np2; rocks.castShadow = true; group.add(rocks);
+  }
   if (def.theme==='sakura'){
     var gs = new T.Mesh(new T.BoxGeometry(60,8,12), new T.MeshStandardMaterial({color:0xdadde2, roughness:0.7}));
-    var q5 = 12; gs.position.set(X[q5]+TZ[q5]*(wo+12), 3.5, Z[q5]-TX[q5]*(wo+12)); gs.rotation.y = trk.HD[q5]; group.add(gs);
+    var q5 = 12; gs.position.set(X[q5]+TZ[q5]*(wo+12), 3.5, Z[q5]-TX[q5]*(wo+12)); gs.rotation.y = trk.HD[q5] + Math.PI/2; group.add(gs);
     var roofS = new T.Mesh(new T.BoxGeometry(62,0.6,14), new T.MeshStandardMaterial({color:0xd8263a})); roofS.position.copy(gs.position); roofS.position.y=9; roofS.rotation.y=gs.rotation.y; group.add(roofS);
   }
 }
@@ -257,8 +291,44 @@ function buildLot(trk){
     hill.position.set(Math.cos(a3)*d3, 20, Math.sin(a3)*d3); group.add(hill); }
   trk.size = S; trk.hw = hs;
   trk.bounds = {minX:-hs, maxX:hs, minZ:-hs, maxZ:hs};
-  trk.query = function(x, z){ return { i:0, lat:0, along:0, h:0 }; };
-  trk.groundH = function(){ return 0; };
+  // ---- lot playground: ramps, containers, barriers, tyre stacks, parked cars, donut pad ----
+  var boxes = [], ramps = [];
+  function solid(x, z, w, d, h, a, mat, geo){ var m = new T.Mesh(geo || new T.BoxGeometry(w, h, d), mat); m.position.set(x, h/2, z); m.rotation.y = a||0; m.castShadow = true; m.receiveShadow = true; group.add(m); boxes.push({ x:x, z:z, hx:w/2, hz:d/2, a:a||0 }); return m; }
+  var cCols = [0xb33a2a, 0x2a63c9, 0x2f8f3a, 0xd8a12a, 0x6d6f73];
+  for (var ci=0; ci<5; ci++){ var cm = new T.MeshStandardMaterial({ map:KD.tex.container || null, color:cCols[ci], roughness:0.6, metalness:0.3 }); solid(-140 + ci*13, 145, 12, 2.6, 2.6, 0, cm); if (ci%2===0) solid(-140 + ci*13, 145, 12, 2.6, 5.2, 0, cm); }
+  var jm = new T.MeshStandardMaterial({ color:0xd8d8d2, roughness:0.9 });
+  for (var ji=0; ji<7; ji++) solid(-135 + (ji%2)*7, -10 + ji*9, 1.2, 5.5, 1.0, 0, jm);
+  var tm = new T.MeshStandardMaterial({ color:0x141414, roughness:0.9 }), tg = new T.CylinderGeometry(0.45, 0.45, 1.6, 12);
+  [[30,100],[34,100],[30,104],[110,40],[110,44],[-20,-140],[-16,-140]].forEach(function(p){ solid(p[0], p[1], 0.9, 0.9, 1.6, 0, tm, tg); });
+  // a ring painted on the floor for donuts
+  var ring = new T.Mesh(new T.RingGeometry(11.6, 12.2, 64), new T.MeshBasicMaterial({ color:0xf4f2ee, transparent:true, opacity:0.75 })); ring.rotation.x = -Math.PI/2; ring.position.set(10, 0.03, 10); group.add(ring);
+  // ramps: x, z, heading, length, width, height (kicker) or tabletop
+  var rm = new T.MeshStandardMaterial({ color:0x9a9ca3, roughness:0.8 }), stripe = new T.MeshStandardMaterial({ color:0xffc83d, roughness:0.6 });
+  function ramp(x, z, a, L, Wd, Hh, table){
+    var sh = new T.Shape(); if (table){ sh.moveTo(-L/2,0); sh.lineTo(-L/2+L*0.3,Hh); sh.lineTo(L/2-L*0.3,Hh); sh.lineTo(L/2,0); } else { sh.moveTo(-L/2,0); sh.lineTo(L/2,Hh); sh.lineTo(L/2,0); } sh.closePath();
+    var g = new T.ExtrudeGeometry(sh, { depth:Wd, bevelEnabled:false }); g.translate(0,0,-Wd/2); g.rotateY(-Math.PI/2);
+    var m = new T.Mesh(g, rm); m.position.set(x, 0, z); m.rotation.y = a; m.castShadow = true; m.receiveShadow = true; group.add(m);
+    [-1,1].forEach(function(sd){ var e = new T.Mesh(new T.BoxGeometry(0.15, 0.05, L), stripe); e.position.set(x + Math.cos(a)*sd*Wd/2, 0.03, z - Math.sin(a)*sd*Wd/2); e.rotation.y = a; group.add(e); });
+    ramps.push({ x:x, z:z, a:a, L:L, W:Wd, H:Hh, table:!!table });
+  }
+  ramp(110, -120, Math.PI/2, 9, 7, 1.3); ramp(-110, -125, -Math.PI/2, 9, 7, 1.3); ramp(0, 125, 0, 26, 9, 1.6, true); ramp(120, 95, Math.PI, 8, 6, 1.1);
+  trk.boxes = boxes; trk.ramps = ramps;
+  // parked cars to weave between (built after the track so they use the shared car builder)
+  [['stallion',125,135,0.3],['falke',135,128,0.3],['trail',145,121,0.3],['cruiser',155,114,0.3]].forEach(function(pc){
+    try { var cfgP = KD.defaultCfg(pc[0]); cfgP.number = 7; var mdl = KD.buildCar(cfgP, { texSize:512 }); mdl.root.position.set(pc[1], 0, pc[2]); mdl.root.rotation.y = pc[3]; group.add(mdl.root);
+      var dP = KD.carDef(pc[0]); boxes.push({ x:pc[1], z:pc[2], hx:dP.W/2, hz:dP.len/2, a:pc[3] }); } catch(e){}
+  });
+  // height of ramps under a point
+  trk.lotH = function(x, z){
+    var h = 0;
+    for (var i=0;i<ramps.length;i++){ var r = ramps[i], dx = x - r.x, dz = z - r.z, ca = Math.cos(r.a), sa = Math.sin(r.a);
+      var lz = dx*sa + dz*ca, lx = dx*ca - dz*sa; // lz along the ramp, lx across
+      if (Math.abs(lx) > r.W/2 || Math.abs(lz) > r.L/2) continue;
+      var t = (lz + r.L/2)/r.L, y = r.table ? r.H*Math.min(1, t/0.3, (1 - t)/0.3) : r.H*t; if (y > h) h = y; }
+    return h;
+  };
+  trk.query = function(x, z){ return { i:0, lat:0, along:0, h:trk.lotH(x, z) }; };
+  trk.groundH = function(x, z){ return x == null ? 0 : trk.lotH(x, z); };
   trk.gridSlot = function(k){ return { x: -20 + (k%4)*10, z: -130 + Math.floor(k/4)*10, h:0, heading:0, i:0 }; };
   trk.map = null;
   return trk;
