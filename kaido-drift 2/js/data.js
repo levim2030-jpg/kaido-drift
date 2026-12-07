@@ -82,6 +82,8 @@ KD.INTERIOR = [['Black','#1a1b1e'],['Red','#7a1218'],['Tan','#8a6a45'],['Blue','
 KD.TINT = ['Clear','Light','Dark','Limo'];
 KD.HORNS = ['Classic','Truck','Dual Tone','Clown','Rising'];
 KD.EXSOUND = ['Stock','Sport','Straight Pipe'];
+// engine sound swaps (sound only, like GTA's engine sound swaps): [label, voice]
+KD.ENGSND = [['Stock',null],['V2','v2'],['V4','v4'],['V6','v6'],['V8','v8'],['V10','v10'],['V12','v12'],['V16','v16'],['Electric','ev'],['Inline-3','i3'],['Inline-4','i4'],['Inline-6','i6'],['Rotary','rotary']];
 
 KD.defaultCfg = function(carId){
   var c = KD.carDef(carId);
@@ -90,7 +92,7 @@ KD.defaultCfg = function(carId){
     rim:0, rimColor:'#c9ccd0', rimFin:0, wheelSize:1.0, tireWidth:0.5, poke:0.3, stance:0.5, camber:0.3, whiteLetters:0, caliper:'#d42a2a',
     spoiler: c.id==='kei'||c.id==='hayate'||c.id==='ryu' ? 0 : 1, front: c.id==='kei' ? 0 : 1, kit:0, skirts:0, diffuser:0, exhaust:1,
     lights:'#fff4dc', glow:'off', smoke:'#e8e8e8', nos:'#3fa9ff',
-    interior:0, seats:0, cage:0, horn:0, exSound:1,
+    interior:0, seats:0, cage:0, horn:0, exSound:1, engineSnd:0,
     engine:1, turbo:1, weight:0, susp:1, steerAdd:1, grip:1, diffType:1, gearing:1, bottle:1 };
 };
 
