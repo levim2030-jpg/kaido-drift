@@ -183,11 +183,18 @@ function readInput(){
   for (var j=0;j<pads.length;j++){ var pj = pads[j]; if (!pj) continue; if (pj.buttons[2] && pj.buttons[2].pressed) fire = 1; if (pj.buttons[4] && pj.buttons[4].pressed) alt = 1; if (pj.buttons[9] && pj.buttons[9].pressed) hop = 1; }
   return { steer:st, throttle:th, brake:br, hand:hb, nos:nos, fire:fire, alt:alt, hop:hop };
 }
-// lowrider hydraulics: tap J to hop, hold J while stopped to keep bouncing
-function hydroInput(ent, inp, dt){
+// lowrider hydraulics: tap J to hop, tap again as it comes down to pump it higher, hold J to keep bouncing
+function hydroKick(ent, local){
+  var hy = ent.hy||0, hv = ent.hv||0;
+  if (hy > 0.14 || (hy > 0.02 && hv > 0)) return;           // only from the ground or while coming down
+  var now = performance.now(), catching = hv < -1 || now - (ent.landT||0) < 380;
+  ent.pump = catching ? Math.min(4, (ent.pump||0) + 1) : 0;
+  ent.hv = 3.6 + ent.pump*0.7; ent.kickT = now;                               // ~0.4 m first hop, up to ~1.3 m when pumped
+  if (local){ A.burst(2600, 0.16, 0.10, 'highpass'); A.burst(140, 0.12, 0.22); if (ent.model.def.song) KD.Clip.play(); }
+}
+function hydroInput(ent, inp, local){
   if (!ent || !ent.model.def.hydro) return;
-  if (inp.hop && !ent.hopHeld && (ent.hy||0) < 0.05) ent.hv = 4.2;
-  if (inp.hop && (ent.hy||0) < 0.02 && game && Math.abs(game.car.u) < 2) ent.hv = 3.6;
+  if (inp.hop && (!ent.hopHeld || (ent.hy||0) < 0.14)) hydroKick(ent, local);
   ent.hopHeld = !!inp.hop;
 }
 
@@ -199,7 +206,7 @@ function show(name){
   cur = name;
   $('hud').classList.toggle('on', !!game && (name==='game' || name==='pause' || name==='results'));
   $('touch').classList.toggle('on', isTouch && name==='game');
-  $('touch').classList.toggle('combat', !!(game && KD.Combat.active)); $('touch').classList.toggle('hydro', !!(game && game.me && game.me.model.def.hydro));
+  $('touch').classList.toggle('combat', !!(game && KD.Combat.active)); $('touch').classList.toggle('hydro', !!(game && game.me && game.me.model.def.hydro)); $('hydHint').classList.toggle('on', !!(game && game.me && game.me.model.def.hydro) && !isTouch);
   if (!game && name==='menu') gOrbit.auto = true;
   if (gModel) gModel.setLights(name==='garage' && gTab==='Lights');
   if (name!=='game') $('nosfx').classList.remove('on');
@@ -456,6 +463,7 @@ document.querySelector('#scr-garage [data-go="menu"]').addEventListener('click',
 
 // ---------------- HUD helpers ----------------
 var toastT = 0;
+KD.toast = function(m, c){ toast(m, c); };
 function toast(msg, color){ var t = $('toast'); t.textContent = msg; t.style.color = color||''; t.classList.remove('hide'); toastT = 1.6; }
 var hudCache = {};
 function setText(id, v){ if (hudCache[id] !== v){ hudCache[id] = v; $(id).textContent = v; } }
@@ -498,10 +506,12 @@ function makeCarEntity(cfg, isPlayer){
   var model = KD.buildCar(cfg, { texSize: isPlayer ? 2048 : 1024 });
   if (S.gfx!=='low') model.root.traverse(function(c){ if (c.isMesh && c.parent!==model.root) c.castShadow = true; });
   scene.add(model.root);
+  if (isPlayer && model.def.song) KD.Clip.prepare();
+  if (isPlayer && model.def.hydro) setTimeout(function(){ if (game && game.me && game.me.model === model) toast(isTouch ? 'Tap HOP to bounce' : 'Press J to bounce · tap it again as you land to go higher', '#ffc83d'); }, 900);
   return { model:model, cfg:cfg, smokeCol:new T.Color(cfg.smoke), lastSk:[null,null], player:isPlayer, wf:0 };
 }
 function removeEntity(e){ if (!e) return; scene.remove(e.model.root); disposeObj(e.model.root); }
-function clearGame(){
+function clearGame(){ KD.Clip.stop();
   if (!game) return;
   KD.Combat.stop();
   scene.remove(game.trk.group); disposeObj(game.trk.group);
@@ -578,7 +588,7 @@ function resetCar(){
   else { var q = trk.query(c.x, c.z, c.hint); c.place(trk.X[q.i], trk.Z[q.i], trk.H[q.i], trk.HD[q.i], q.i); }
   endDrift(true); game.me.lastSk = [null,null]; toast('Reset');
 }
-function pause(){ if (!game) return; game.paused = game.mode!=='mp'; renderPause(); show('pause'); A.silence(); A.nos(false); }
+function pause(){ if (!game) return; KD.Clip.stop(); game.paused = game.mode!=='mp'; renderPause(); show('pause'); A.silence(); A.nos(false); }
 function resume(){ if (!game) return; game.paused = false; show('game'); }
 $('pauseBtn').onclick = pause;
 function quitToMenu(){
@@ -611,7 +621,7 @@ $('pauseBtns').addEventListener('click', function(e){
 $('pauseRoom').addEventListener('click', function(e){ var b = e.target.closest('[data-swap]'); if (b) swapCar(b.dataset.swap); });
 function canSwap(){ return game && !KD.Combat.active && !game.race && (game.mode==='train' || game.mode==='mp'); }
 // switch cars without leaving free roam: same spot, same speed
-function swapCar(id){
+function swapCar(id){ KD.Clip.stop();
   if (!canSwap()) return;
   GAR.cur = id; saveGar(); rebuildPreview();
   var old = game.car, cfg = JSON.parse(JSON.stringify(curCfg())), nc = new KD.Car(cfg);
@@ -650,10 +660,19 @@ function updateCarVisual(ent, s, dt, flags){
   root.rotation.order = 'YXZ'; root.rotation.y = s.h; root.rotation.x = -(s.pitch||0);
   var rs = s.roll||1;
   m.body.rotation.z = clamp((s.ay||0)*0.011*rs, -0.08, 0.08); m.body.rotation.x = -clamp((s.ax||0)*0.006*rs, -0.05, 0.05);
-  if (def.hydro){
+  if (def.hydro && dt > 0){
     ent.hv = (ent.hv||0) - 16*dt; ent.hy = (ent.hy||0) + ent.hv*dt;
-    if (ent.hy < 0){ ent.hy = 0; ent.hv = ent.hv < -1.2 ? -ent.hv*0.35 : 0; }
-    m.body.position.y = m.bodyY + ent.hy; m.body.rotation.x += Math.sin(ent.hy*9)*ent.hy*0.25; m.body.rotation.z += Math.cos(ent.hy*7)*ent.hy*0.12;
+    if (ent.hy < 0){
+      if (ent.hv < -3 && ent === (game && game.me)) A.burst(220, 0.22, Math.min(0.5, -ent.hv*0.06));
+      if (ent.hv < -1.2) ent.landT = performance.now();
+      ent.hy = 0; ent.hv = ent.hv < -1.2 ? -ent.hv*0.3 : 0;
+    }
+    // springs extend first, then the whole car (wheels too) leaves the ground; nose kicks up like a hopper
+    var hy = ent.hy, sus = Math.min(hy, 0.32), lift = Math.max(0, hy - 0.32);
+    root.position.y += lift;
+    m.body.position.y = m.bodyY + sus;
+    m.body.rotation.x -= Math.min(hy, 0.9)*0.32 + clamp(ent.hv*0.012, -0.05, 0.05);
+    m.body.rotation.z += Math.sin(hy*7)*hy*0.07;
   }
   // wheel spin: cap visual step per frame so fast spokes never strobe into looking locked
   var cap = 0.42;
@@ -897,7 +916,7 @@ function mpTick(dt){
   game.sendT -= dt;
   if (game.sendT <= 0){
     game.sendT = 0.033;
-    var fl = (game.me.sliding?1:0) | (c.backfire>0?4:0) | (c.nosOn?16:0) | (game.braking?32:0) | (game.lightsOn?64:0) | ((game.me.hy||0) > 0.05 ? 128 : 0) | KD.Combat.flags();
+    var fl = (game.me.sliding?1:0) | (c.backfire>0?4:0) | (c.nosOn?16:0) | (game.braking?32:0) | (game.lightsOn?64:0) | ((game.me.hopHeld || performance.now() - (game.me.kickT||0) < 220) ? 128 : 0) | KD.Combat.flags();
     var r2 = function(x){ return Math.round(x*100)/100; };
     N.sendState([r2(c.x), r2(c.y), r2(c.z), Math.round(c.h*1000)/1000, r2(c.wvx), r2(c.wvz), Math.round(c.delta*100)/100, Math.round(c.beta*57.3), fl, Math.round(c.rpm),
       Math.round(game.drift.total), Math.round(playerProgress()), Math.round(game.race ? game.race.fin||0 : 0)]);
@@ -911,7 +930,7 @@ function mpTick(dt){
     var key = JSON.stringify(p.cfg)+'|'+p.name, e = game.rem[id];
     if (!e || e.key !== key){ removeEntity(e); e = game.rem[id] = makeCarEntity(N.cleanCfg(p.cfg), false); e.key = key; e.model.root.add(nameSprite(p.name, '#38e1ff')); }
     var sp = Math.hypot(s.vx, s.vz); e.wf += sp/0.31*dt;
-    if ((s.f & 128) && !e.hopPrev && !((e.hy||0) > 0.05)) e.hv = 4.2; e.hopPrev = !!(s.f & 128);
+    hydroInput(e, { hop: !!(s.f & 128) }, false);
     updateCarVisual(e, { x:s.x, y:s.y, z:s.z, h:s.h, delta:s.st, wf:e.wf, vx:s.vx, vz:s.vz, backfire:(s.f&4)?1:0, nos:(s.f&16), brake:(s.f&32), lights:(s.f&64), isBot:true }, dt, { slide:(s.f&1) ? Math.min(1, Math.abs(s.b)/40 + 0.3) : 0 });
     e.state = s; KD.Combat.remoteVisual(e, s);
     var hit = c.bump(s.x, s.z, s.vx, s.vz, 2.3); if (hit > 4) A.burst(300, 0.25, 0.5);
@@ -941,7 +960,7 @@ function updateGame(dt){
   } else if (r){ r.t += dt; }
   if (r && r.phase==='done') inp = { steer:inp.steer*0.3, throttle:0, brake:0.3, hand:0, nos:0 };
   if (KD.Combat.active) inp = KD.Combat.update(dt, inp);
-  hydroInput(g.me, inp, dt);
+  hydroInput(g.me, inp, true);
   g.braking = inp.brake > 0 && c.u > 1;
   g.acc += dt; var steps = 0, imp = 0;
   while (g.acc >= STEP && steps < 12){
