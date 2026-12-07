@@ -30,7 +30,7 @@ Car.prototype.setCfg = function(cfg){
   this.wheelR = d.r*(1 + ((cfg.wheelSize||1)-1)*0.3);
 };
 Car.prototype.place = function(x, z, h, heading, hint){
-  this.x=x; this.z=z; this.y=h; this.h=heading; this.u=this.v=this.r=0; this.delta=0; this.hint=hint==null?-1:hint; this.wvx=this.wvz=0; this.boost=0;
+  this.x=x; this.z=z; this.y=h; this.vy=0; this.h=heading; this.u=this.v=this.r=0; this.delta=0; this.hint=hint==null?-1:hint; this.wvx=this.wvz=0; this.boost=0;
 };
 // inp: steer (-1..1, + = left), throttle, brake, hand, nos
 Car.prototype.step = function(inp, dt, trk, assist){
@@ -153,7 +153,7 @@ Car.prototype.step = function(inp, dt, trk, assist){
   rpm = wsp*GEARS[this.gear-1]*k;
   var idle = 900 + thr*2500;
   this.rpm += (clamp(Math.max(rpm, idle), 800, 8300) - this.rpm)*Math.min(1, dt*12);
-  if (this.prevThrottle > 0.6 && thr < 0.1 && this.rpm > 4500){ this.backfire = 0.18; this.blowoff = this.turboGain > 0; }
+  if (this.prevThrottle > 0.6 && thr < 0.1 && this.rpm > 3500){ this.backfire = 0.65; this.liftPop = Math.min(1, (this.rpm - 3000)/4500); this.blowoff = this.turboGain > 0; }
   this.prevThrottle = thr; this.backfire = Math.max(0, this.backfire - dt);
   this.wf += u/this.wheelR*dt; this.wr += (inp.hand ? 0 : (u + (this.spin?14:0))/this.wheelR)*dt;
 };
@@ -170,7 +170,23 @@ Car.prototype.collideTrack = function(trk, dt){
     if (this.x < -lim){ this.x = -lim; if (this.wvx<0){ hit=-this.wvx; this.wvx*=-0.3; this.wvz*=0.9; } }
     if (this.z > lim){ this.z = lim; if (this.wvz>0){ hit=this.wvz; this.wvz*=-0.3; this.wvx*=0.9; } }
     if (this.z < -lim){ this.z = -lim; if (this.wvz<0){ hit=-this.wvz; this.wvz*=-0.3; this.wvx*=0.9; } }
-    this.y = 0;
+    // solid props: push the car out of each box and bounce off it
+    var bx = trk.boxes || [];
+    for (var bi=0; bi<bx.length; bi++){ var B = bx[bi], ca = Math.cos(B.a), sa = Math.sin(B.a), dx = this.x - B.x, dz = this.z - B.z;
+      var lx = dx*ca - dz*sa, lz = dx*sa + dz*ca, ex = B.hx + 1.05, ez = B.hz + 1.05;
+      if (Math.abs(lx) < ex && Math.abs(lz) < ez){
+        var px = ex - Math.abs(lx), pz = ez - Math.abs(lz), nx, nz;
+        if (px < pz){ lx = (lx < 0 ? -ex : ex); nx = (dx*ca - dz*sa) < 0 ? -1 : 1; nz = 0; } else { lz = (lz < 0 ? -ez : ez); nz = (dx*sa + dz*ca) < 0 ? -1 : 1; nx = 0; }
+        var wnx = nx*ca + nz*sa, wnz = -nx*sa + nz*ca; // normal back in world space
+        this.x = B.x + lx*ca + lz*sa; this.z = B.z - lx*sa + lz*ca;
+        var vn = this.wvx*wnx + this.wvz*wnz; if (vn < 0){ hit = Math.max(hit, -vn); this.wvx -= 1.35*vn*wnx; this.wvz -= 1.35*vn*wnz; this.wvx *= 0.85; this.wvz *= 0.85; }
+      } }
+    var gh = trk.lotH ? trk.lotH(this.x, this.z) : 0, sh2 = Math.sin(this.h), ch2 = Math.cos(this.h);
+    if (trk.lotH){ var hf = trk.lotH(this.x + sh2*1.3, this.z + ch2*1.3), hb = trk.lotH(this.x - sh2*1.3, this.z - ch2*1.3); this.pitch = Math.atan((hf - hb)/2.6); }
+    // little jumps off the ramps: keep some height and fall back down
+    this.vy = (this.vy||0) - 9.8*dt; this.y += this.vy*dt;
+    if (this.y <= gh){ var climb = (gh - (this.yPrevG||0))/Math.max(dt, 1e-3); this.y = gh; this.vy = Math.max(0, Math.min(6, climb*0.9)); if (gh < 0.05 && climb < 0.5) this.vy = 0; }
+    this.yPrevG = gh;
   } else {
     var q = trk.query(this.x, this.z, this.hint); this.hint = q.i;
     var limit = trk.wallOff - 1.05;
