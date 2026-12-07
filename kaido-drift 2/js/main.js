@@ -188,14 +188,15 @@ function readInput(){
 // bounce that never grows, however often J is pressed.
 function hydroKick(ent, local){
   var hy = ent.hy||0, hv = ent.hv||0, soft = ent.model.def.hydro === 'soft', now = performance.now();
+  var bk = Math.sqrt(clamp(ent.cfg && ent.cfg.bounce != null ? +ent.cfg.bounce : 1, 0.3, 2));   // garage slider: height scales with it
   if (soft){
     if (hy > 0.03 || hv > 0.2) return;
-    ent.hv = 1.9; ent.pump = 0;                                // ~0.11 m, always the same
+    ent.hv = 1.9*bk; ent.pump = 0;                             // ~0.11 m at the default height, never grows
   } else {
     if (hy > 0.2 || (hy > 0.02 && hv > 0)) return;            // only from the ground or while coming down
     var catching = hv < -1 || now - (ent.landT||0) < 380;
     ent.pump = catching ? Math.min(8, (ent.pump||0) + 1) : 0;
-    ent.hv = 3.6 + ent.pump*0.8;                               // nose ~0.4 m on the first hop, ~3 m (almost vertical) when fully pumped
+    ent.hv = (3.6 + ent.pump*0.8)*bk;                               // nose ~0.4 m on the first hop, ~3 m (almost vertical) when fully pumped
   }
   ent.kickT = now;
   if (local){ A.burst(2600, 0.16, soft ? 0.05 : 0.10, 'highpass'); A.burst(140, 0.12, soft ? 0.1 : 0.22); if (ent.model.def.song) KD.Clip.play(); }
@@ -317,7 +318,7 @@ function setTab(t){ gTab = t; var c = CAMS[t]; gOrbit.goal = { a:t==='Car' ? gOr
 var FOCUS = { tint:[1.2,0.14,4.6,1.05,-0.2], banner:[0.12,0.32,4.6,1.15,0.6], paint:[0.75,0.2,7.6,0.6,0], paint2:[0.75,0.2,7.6,0.6,0], paint3:[0.75,0.2,7.6,0.6,0], finish:[0.6,0.3,6.4,0.6,0],
   livery:[1.57,0.08,7.6,0.6,0], number:[1.4,0.08,5.6,0.6,0],
   rim:[1.15,0.04,3.1,0.36,1], rimColor:[1.15,0.04,3.1,0.36,1], rimFin:[1.15,0.04,3.1,0.36,1], wheelSize:[1.25,0.05,3.6,0.38,1], tireWidth:[0.55,0.05,3.6,0.36,1], poke:[0.2,0.04,4.4,0.4,1], whiteLetters:[1.2,0.03,2.9,0.36,1], caliper:[1.05,0.04,2.9,0.36,1],
-  stance:[0.02,0.03,5.6,0.45,0], camber:[0.02,0.03,5.2,0.42,0],
+  stance:[0.02,0.03,5.6,0.45,0], camber:[0.02,0.03,5.2,0.42,0], bounce:[1.2,0.12,8.4,0.6,0],
   spoiler:[2.6,0.28,6,0.8,-0.6], diffuser:[3.0,0.06,5.2,0.35,-0.8], exhaust:[2.85,0.06,4.4,0.35,-1], exSound:[2.85,0.06,4.4,0.35,-1], engineSnd:[0.5,0.45,5.6,0.7,1.1], smoke:[2.5,0.14,7,0.4,-0.5], nos:[2.9,0.08,5,0.4,-1],
   front:[0.4,0.1,5.4,0.4,1.2], skirts:[1.57,0.03,6.6,0.35,0], kit:[0.75,0.14,7.2,0.55,0], hood:[0.35,0.55,5.6,0.7,1.1], roof:[0.9,0.85,6,1.0,-0.2],
   lights:[0.3,0.08,5.6,0.55,1], glow:[1.2,0.03,7,0.2,0], interior:[1.25,0.55,4.4,1.0,0], seats:[1.25,0.6,4.0,1.0,0], cage:[1.3,0.5,4.6,1.1,-0.2], horn:[0.3,0.1,6,0.55,0.8] };
@@ -425,7 +426,7 @@ function renderGarage(){
   } else if (gTab==='Interior'){
     h = L('Interior colour')+chips('interior', KD.INTERIOR.map(function(x){ return x[0]; }))+L('Seats')+chips('seats',['Stock','Bucket seats'])+L('Roll cage')+chips('cage',['None','Roll cage']);
   } else if (gTab==='Tuning'){
-    h = L('Engine')+chips('engine',['Stock','Street','Sport','Race'])+L('Turbo')+chips('turbo',['None','Small','Big','Huge'])+L('Weight reduction')+chips('weight',['None','-50 kg','-100 kg','-150 kg'])
+    h = (KD.carDef(GAR.cur).hydro ? L('Hydraulics: bounce height (right = higher)')+slider('bounce',0.3,2,0.05) : '')+L('Engine')+chips('engine',['Stock','Street','Sport','Race'])+L('Turbo')+chips('turbo',['None','Small','Big','Huge'])+L('Weight reduction')+chips('weight',['None','-50 kg','-100 kg','-150 kg'])
       +L('Suspension')+chips('susp',['Soft','Street','Race'])+L('Steering angle kit')+chips('steerAdd',['Stock','+4°','+8°','+12°'])+L('Tires')+chips('grip',['Drift (slidey)','Sport','Grip (sticky)'])
       +L('Differential')+chips('diffType',['Open','LSD','Welded'])+L('Gearing')+chips('gearing',['Short','Stock','Long'])+L('Nitrous bottle')+chips('bottle',['Small','Medium','Large'])
       +L('Result')+carStats(c)+'<div class="note" style="font-size:13px;color:var(--dim);margin-top:8px">Turbo adds power with lag. Welded diffs drift easily but push at low speed. Race suspension is sharper with less body roll. Short gears accelerate harder, long gears go faster.</div>';
