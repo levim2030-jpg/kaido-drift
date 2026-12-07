@@ -31,14 +31,49 @@ A.init = function(){
     var e1 = A.makeWorkletEngine(A.engine.type || 'i4'), e2 = A.makeWorkletEngine(A.other.type || 'i4');
     [A.engine, A.other].forEach(function(o){ try { o.out.gain.cancelScheduledValues(0); o.out.gain.value = 0; o.out.disconnect(); o.twg.disconnect(); [o.on,o.off,o.ns,o.pulse,o.tw].forEach(function(x){ try{ x.stop(); }catch(err){} }); } catch(err){} });
     A.engine = e1; A.other = e2; A.wk = true;
+    A.loadRecordings();
   }).catch(function(){ A.wk = false; });
+};
+// free engine recordings (Bungee Engine Audio by Leon, MIT): rev-up, rev-down, idle, plus pops and a gear shift
+A.loadRecordings = function(){
+  var c = A.ctx, base = A.soundBase || 'snd/';
+  var RAW = 'https://raw.githubusercontent.com/LeonManiora/bungee-engine-audio/1e6476aef3c1b5d1c2490483899b6c8845709ab9/addons/bungee/sounds/';
+  function dec(url){ return fetch(url).then(function(r){ if (!r.ok) throw new Error(url); return r.arrayBuffer(); }).then(function(ab){ return new Promise(function(res, rej){ c.decodeAudioData(ab, res, rej); }); }); }
+  function done(acc, dcc, idle, fx){
+    A.rec = { acc:acc.getChannelData(0), dcc:dcc.getChannelData(0), idle:idle.getChannelData(0) }; A.fxBuf = fx;
+    [A.engine, A.other].forEach(function(e){ if (e && e.wk) e.node.port.postMessage({ acc:A.rec.acc, dcc:A.rec.dcc, idle:A.rec.idle }); });
+  }
+  // packed copies next to the game first, otherwise straight from the project's GitHub repository
+  Promise.all([dec(base+'acc.mp3'), dec(base+'dcc.mp3'), dec(base+'idle.mp3'), dec(base+'fx.mp3')]).then(function(b){ done(b[0], b[1], b[2], b[3]); }).catch(function(){
+    var pops = []; for (var i=1;i<=9;i++) pops.push(dec(RAW+'Effects/Backfire/backfire_-0'+i+'.wav'));
+    Promise.all([dec(RAW+'Vehicles/BaseCar/acc.wav'), dec(RAW+'Vehicles/BaseCar/dcc.wav'), dec(RAW+'Vehicles/BaseCar/idle.wav'), dec(RAW+'Effects/ShiftUp/shiftup_00.wav')].concat(pops)).then(function(b){
+      // pack pops into 0.15 s slots and the shift sound into slot 9, same layout as fx.mp3
+      var sr = b[0].sampleRate, slot = Math.round(0.15*sr), fx = c.createBuffer(1, slot*9 + Math.round(0.6*sr), sr), d = fx.getChannelData(0);
+      for (var k=0;k<9;k++){ var src = b[4+k].getChannelData(0); d.set(src.subarray(0, Math.min(slot, src.length)), k*slot); }
+      var sh = b[3].getChannelData(0); d.set(sh.subarray(0, Math.min(Math.round(0.6*sr), sh.length)), 9*slot);
+      done(b[0], b[1], b[2], fx);
+    }).catch(function(err){ console.warn('engine recordings not loaded', err); });
+  });
+};
+// one-shot from the effects file: slots 0-8 are exhaust pops, slot 9 is a gear shift
+A.fx = function(slot, vol, rate){
+  if (!A.on || !A.fxBuf) return; var c = A.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain();
+  s.buffer = A.fxBuf; s.playbackRate.value = rate || 1; g.gain.value = vol*A.engVol; s.connect(g); g.connect(A.comp);
+  var len = slot >= 9 ? 0.5 : 0.15; s.start(t, slot*0.15, len);
+};
+A.engVol = 0.6;
+A.setEngVol = function(v){ A.engVol = v; };
+// GTA-style lift-off: a burst of pops and crackles over the next half second
+A.crackle = function(strength){
+  if (!A.on || !A.fxBuf) return; var n = 3 + Math.round(strength*5);
+  for (var i = 0; i < n; i++){ (function(i){ setTimeout(function(){ A.fx(Math.floor(Math.random()*9), (0.35 + Math.random()*0.5)*strength, 0.85 + Math.random()*0.35); }, 40 + i*(55 + Math.random()*70)); })(i); }
 };
 A.makeWorkletEngine = function(type){
   var c = A.ctx, node = new AudioWorkletNode(c, 'kd-engine', { numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[1], processorOptions:{ type:type } });
   var out = c.createGain(); out.gain.value = 0; node.connect(out); out.connect(A.comp);
   var tw = c.createOscillator(); tw.type='sine'; var twg = c.createGain(); twg.gain.value=0; tw.connect(twg); twg.connect(A.comp); tw.start();
   var eng = { wk:true, node:node, out:out, tw:tw, twg:twg, type:null, rpmP:node.parameters.get('rpm'), loadP:node.parameters.get('load'), toneP:node.parameters.get('tone'), kindP:node.parameters.get('kind') };
-  A.setEngineType(eng, type); return eng;
+  A.setEngineType(eng, type); if (A.rec) node.port.postMessage({ acc:A.rec.acc, dcc:A.rec.dcc, idle:A.rec.idle }); return eng;
 };
 // Engine voice: one periodic wave per engine layout, built from engine orders (harmonics of half the crank
 // speed). Firing orders are strong, the rest are weak, which gives each layout its character.
@@ -93,7 +128,7 @@ function driveEngine(e, type, rpm, thr, ex, vol, t){
   if (e.wk){
     var ld = Math.min(1, thr);
     e.rpmP.setTargetAtTime(rpm, t, 0.02); e.loadP.setTargetAtTime(ld, t, 0.04); e.toneP.setTargetAtTime(ex, t, 0.2);
-    e.out.gain.setTargetAtTime(vol*(type==='ev' ? 1.1 : 0.62 + 0.2*ld), t, 0.05);
+    e.out.gain.setTargetAtTime(vol*A.engVol*(type==='ev' ? 1.1 : 0.5 + 0.18*ld), t, 0.05);
     return;
   }
   var E = ENG[type] || ENG[SIMPLE[type]] || ENG.i4, fb = rpm/120; // half-crank rate: engine orders are harmonics of this
