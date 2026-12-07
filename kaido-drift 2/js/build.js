@@ -889,6 +889,14 @@ KD.buildCar = function(cfg, opts){
   function flameSprite(map, color){ var s = new T.Sprite(new T.SpriteMaterial({map:map, color:color||0xffffff, blending:T.AdditiveBlending, depthWrite:false, transparent:true})); s.visible = false; body.add(s); return s; }
   var flames = tips.map(function(tp){ var f = flameSprite(KD.tex.flame); f.position.set(tp.x + tp.side*0.15, tp.y, tp.side ? tp.z : tp.z-0.22); return f; });
   var nos = tips.map(function(tp){ var f = flameSprite(KD.tex.nosFlame, new T.Color(cfg.nos)); f.position.set(tp.x + tp.side*0.3, tp.y, tp.side ? tp.z : tp.z-0.38); return f; });
+  if (b.rocket){ // big rocket nozzle in the middle of the tail, with its own boost flame
+    var nzY = (pr.bot(0) + pr.top(0))/2 + 0.02, nzZ = Z(0) - 0.12;
+    var nz = new T.Mesh(new T.CylinderGeometry(0.19, 0.13, 0.32, 24, 1, true), M.chrome); nz.rotation.x = Math.PI/2; nz.position.set(0, nzY, nzZ); shell.add(nz);
+    var nzIn = new T.Mesh(new T.CircleGeometry(0.17, 24), std(0x0a0a0c, 0.6, 0.2)); nzIn.rotation.y = Math.PI; nzIn.position.set(0, nzY, nzZ - 0.1); shell.add(nzIn);
+    var nzRing = new T.Mesh(new T.TorusGeometry(0.19, 0.025, 8, 24), std(0xff7a1a, 0.4, 0.3)); nzRing.position.set(0, nzY, nzZ - 0.16); shell.add(nzRing);
+    var nzG = new T.Group(); nzG.position.set(0, nzY, nzZ - 0.75); nzG.scale.set(2.3, 2.3, 2.3); body.add(nzG);
+    var nzF = new T.Sprite(new T.SpriteMaterial({map:KD.tex.nosFlame, color:new T.Color(cfg.nos), blending:T.AdditiveBlending, depthWrite:false, transparent:true})); nzF.visible = false; nzG.add(nzF); nos.push(nzF);
+  }
 
   // light glows (visible with lights on / braking)
   function glowSprite(color, x, y, z, sc){ var sp = new T.Sprite(new T.SpriteMaterial({map:KD.tex.glow, color:color, blending:T.AdditiveBlending, depthWrite:false, transparent:true, opacity:0.9})); sp.position.set(x, y, z+offZ); sp.scale.set(sc, sc*0.6, 1); sp.visible = false; body.add(sp); return sp; }
