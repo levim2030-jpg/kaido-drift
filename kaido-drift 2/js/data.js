@@ -57,6 +57,10 @@ KD.CARS = [
   { id:'corsa', cat:'Euro', engine:'v12', name:'Corsa 12', tag:'Italian V12 GT', diff:'Hard', desc:'Front V12 screaming to 8000. Gorgeous, fast and very twitchy.',
     mass:1620, power:500000, wf:0.50, len:4.66, W:1.97, L:2.72, fo:0.95, r:0.35, tw:0.26, mu:1.12, lock:52, color:'#c8102e', color2:'#111111',
     b:{style:'fastback', tail:0.96, deck:1.0, belt:0.93, hood:0.82, nose:0.60, roof:1.28, c0:0.11, rr:0.27, rf:0.48, c1:0.62, lights:'slim', tails:'round', cp:0.06} },
+  // ---------- Luxury ----------
+  { id:'monarch', cat:'Luxury', engine:'v12', name:'Monarch S62', tag:'two-tone luxury limousine', diff:'Easy', desc:'Long, heavy, silky V12 limo on air suspension. Press J to bounce it, with a soundtrack.',
+    mass:2350, power:450000, wf:0.53, len:5.46, W:2.03, L:3.40, fo:0.95, r:0.37, tw:0.25, mu:1.06, lock:46, color:'#141418', color2:'#b9bec6', color3:'#e2e2e2', livery:3, hydro:true, song:true,
+    b:{style:'sedan', tail:1.02, deck:1.05, belt:1.0, hood:0.96, nose:0.84, roof:1.50, c0:0.20, rr:0.32, rf:0.62, c1:0.74, lights:'projector', tails:'bar', cp:0.03, bp:true, grille:'lux'} },
   // ---------- Super ----------
   { id:'fulmine', cat:'Super', engine:'v10', name:'Fulmine V10', tag:'mid-engine supercar', diff:'Hard', desc:'Low, wide and loud. Huge grip until it lets go, then hang on.',
     mass:1450, power:470000, wf:0.43, len:4.52, W:1.95, L:2.65, fo:1.0, r:0.34, tw:0.27, mu:1.18, lock:50, color:'#9be000', color2:'#111111',
@@ -90,7 +94,7 @@ KD.CARS = [
     b:{style:'fastback', tail:0.93, deck:0.97, belt:0.87, hood:0.76, nose:0.54, roof:1.18, c0:0.22, rr:0.38, rf:0.60, c1:0.72, lights:'slim', tails:'bar', cp:0.07} },
 ];
 KD.CARS.forEach(function(c){ c.cat = c.cat || 'JDM'; });
-KD.CATS = ['JDM','Muscle','Euro','Super','Lowrider','Off-road','Weaponized'];
+KD.CATS = ['JDM','Muscle','Euro','Luxury','Super','Lowrider','Off-road','Weaponized'];
 KD.isWeap = function(id){ return !!KD.carDef(id).weap; };
 KD.carDef = function(id){ return KD.CARS.find(function(c){ return c.id===id; }) || KD.CARS[0]; };
 
@@ -141,13 +145,17 @@ KD.ENGSND = [['Stock',null],['V2','v2'],['V4','v4'],['V6','v6'],['V8','v8'],['V1
 
 KD.defaultCfg = function(carId){
   var c = KD.carDef(carId);
-  return { car:c.id, paint:c.color, paint2:c.color2, paint3:'#ffffff', finish:'gloss', livery:0, number:Math.floor(Math.random()*98)+1,
+  var cfg = { car:c.id, paint:c.color, paint2:c.color2, paint3:'#ffffff', finish:'gloss', livery:0, number:Math.floor(Math.random()*98)+1,
     hood:0, roof:0, tint:2, banner:'',
     rim:0, rimColor:'#c9ccd0', rimFin:0, wheelSize:1.0, tireWidth:0.5, poke:0.3, stance:0.5, camber:0.3, whiteLetters:0, caliper:'#d42a2a',
     spoiler: c.id==='kei'||c.id==='hayate'||c.id==='ryu' ? 0 : 1, front: c.id==='kei' ? 0 : 1, kit:0, skirts:0, diffuser:0, exhaust:1,
     lights:'#fff4dc', glow:'off', smoke:'#e8e8e8', nos:'#3fa9ff',
     interior:0, seats:0, cage:0, horn:0, exSound:1, engineSnd:0,
     engine:1, turbo:1, weight:0, susp:1, steerAdd:1, grip:1, diffType:1, gearing:1, bottle:1 };
+  if (c.livery != null) cfg.livery = c.livery;
+  if (c.color3) cfg.paint3 = c.color3;
+  if (c.b && c.b.grille === 'lux'){ cfg.spoiler = 0; cfg.front = 0; cfg.rim = 7; cfg.rimColor = '#dfe2e6'; cfg.caliper = '#2b2b2e'; cfg.tint = 3; }
+  return cfg;
 };
 
 // Track definitions. pts: [x, z, height]
