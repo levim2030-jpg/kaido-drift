@@ -905,7 +905,7 @@ KD.buildCar = function(cfg, opts){
     var side = p[0], front = p[1]===1, wb = buildWheel(def, cfg, side, front, mats);
     var halfT = W/2 - wb.tw/2 + 0.004 + poke; // flush with the fender lip
     wb.pivot.position.set(side*halfT, wr, p[1]*def.L/2);
-    wb.pivot.rotation.z = -side*cfg.camber*0.14;
+    wb.pivot.rotation.z = side*cfg.camber*0.14;
     var helix = []; for (var hk=0; hk<=60; hk++){ var ha = hk/60*Math.PI*2*6; helix.push(new T.Vector3(-side*0.21 + Math.cos(ha)*0.05, 0.06 + hk/60*0.24, Math.sin(ha)*0.05)); }
     var spring = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(helix), 160, 0.009, 5), mats.spring); wb.pivot.add(spring);
     var damper = new T.Mesh(new T.CylinderGeometry(0.022, 0.022, 0.3, 8), M.metal); damper.position.set(-side*0.21, 0.2, 0); wb.pivot.add(damper);
