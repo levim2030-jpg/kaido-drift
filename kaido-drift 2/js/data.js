@@ -92,9 +92,14 @@ KD.CARS = [
   { id:'viper', cat:'Weaponized', engine:'v10', name:'Viper Strike', tag:'light attack car, guns + missiles', diff:'Hard', desc:'Fast and fragile, nose guns and missiles. Combat mode only.',
     mass:1500, power:430000, wf:0.47, len:4.5, W:1.95, L:2.65, fo:0.95, r:0.34, tw:0.27, mu:1.14, lock:52, color:'#d7d93a', color2:'#111111', weap:{ hp:110, guns:true, missiles:true, mines:false },
     b:{style:'fastback', tail:0.93, deck:0.97, belt:0.87, hood:0.76, nose:0.54, roof:1.18, c0:0.22, rr:0.38, rf:0.60, c1:0.72, lights:'slim', tails:'bar', cp:0.07} },
+  // ---------- Secret (unlocked by tapping the menu logo 5 times; free drift only) ----------
+  { id:'skyrocket', cat:'Secret', secret:true, rocket:true, engine:'v8', name:'Skyrocket', tag:'rocket-powered battle car', diff:'Easy', desc:'Press J to jump (twice for a double jump), hold Shift to boost and fly. W/S pitch, A/D turn, hold Space + A/D to roll. Free drift only.',
+    mass:1300, power:320000, wf:0.5, len:3.95, W:2.02, L:2.55, fo:0.62, r:0.42, tw:0.32, mu:1.16, lock:56, color:'#1e6bff', color2:'#ff7a1a', livery:1,
+    b:{style:'fastback', tail:1.02, deck:1.04, belt:0.96, hood:0.84, nose:0.62, roof:1.34, c0:0.16, rr:0.34, rf:0.60, c1:0.70, lights:'slim', tails:'bar', cp:0.07, rocket:true} }
 ];
 KD.CARS.forEach(function(c){ c.cat = c.cat || 'JDM'; });
-KD.CATS = ['JDM','Muscle','Euro','Luxury','Super','Lowrider','Off-road','Weaponized'];
+KD.CATS = ['JDM','Muscle','Euro','Luxury','Super','Lowrider','Off-road','Weaponized','Secret'];
+KD.secretOn = function(){ try { return localStorage.getItem('kd_secret') === '1'; } catch(e){ return false; } };
 KD.isWeap = function(id){ return !!KD.carDef(id).weap; };
 KD.carDef = function(id){ return KD.CARS.find(function(c){ return c.id===id; }) || KD.CARS[0]; };
 
