@@ -404,7 +404,7 @@ function renderGarage(){
     renderSpec(); queueThumbs();
   } else if (gTab==='Paint'){
     h = L('Primary colour')+swatches('paint', KD.PAINTS)+colorPick('paint')
-      +L('Finish')+'<div class="row" data-key="finish">'+KD.FINISHES.map(function(f){ return '<button class="chip'+(c.finish===f.id?' on':'')+'" data-v="'+f.id+'">'+f.name+'</button>'; }).join('')+'</div>'
+      +L('Finish')+'<div class="row" data-key="finish">'+KD.FINISHES.filter(function(f){ return !f.secret || KD.hasSecret(f.secret); }).map(function(f){ return '<button class="chip'+(c.finish===f.id?' on':'')+'" data-v="'+f.id+'">'+f.name+'</button>'; }).join('')+'</div>'
       +L('Secondary colour (stripes, two-tone, wings)')+swatches('paint2', KD.PAINTS)+colorPick('paint2')
       +L('Pearl and pinstripe colour')+swatches('paint3', KD.PAINTS)
       +L('Window tint')+chips('tint', KD.TINT);
@@ -543,7 +543,7 @@ function makeCarEntity(cfg, isPlayer){
   return { model:model, cfg:cfg, smokeCol:new T.Color(cfg.smoke), lastSk:[null,null], player:isPlayer, wf:0 };
 }
 function removeEntity(e){ if (!e) return; scene.remove(e.model.root); disposeObj(e.model.root); }
-function clearGame(){ KD.Clip.stop();
+function clearGame(){ KD.Clip.stop(); KD.grav = 1;
   if (!game) return;
   KD.Combat.stop();
   scene.remove(game.trk.group); disposeObj(game.trk.group);
@@ -636,6 +636,7 @@ function renderPause(){
     btns.push(['settings','Settings',''], ['quit','Leave lobby','']);
   } else btns.push(['restart','Restart',''], ['settings','Settings',''], ['quit','Main menu','']);
   if (canSwap()) btns.splice(1, 0, ['garage','Garage','']);
+  if (game.mode==='train' && KD.hasSecret('moon')) btns.splice(2, 0, ['moon', 'Moon gravity: '+(KD.grav < 1 ? 'On' : 'Off'), '']);
   $('pauseRoom').innerHTML = room;
   $('pauseBtns').innerHTML = btns.map(function(x){ return '<button class="btn '+x[2]+'" data-p="'+x[0]+'" style="justify-content:center">'+x[1]+'</button>'; }).join('');
 }
@@ -646,6 +647,7 @@ $('pauseBtns').addEventListener('click', function(e){
   else if (a==='settings'){ settingsFrom = 'pause'; openSettings(); }
   else if (a==='lobby') N.endGame();
   else if (a==='quit') quitToMenu();
+  else if (a==='moon' && game.mode==='train'){ KD.grav = KD.grav < 1 ? 1 : 0.3; renderPause(); toast(KD.grav < 1 ? 'Moon gravity on: everything floats' : 'Normal gravity', '#c9d6ff'); }
   else if (a==='garage' && canSwap()){ garageFrom = 'pause'; gPrevCar = game.me.cfg.car; openGarage(); }
 
 });
@@ -692,7 +694,7 @@ function updateCarVisual(ent, s, dt, flags){
   m.body.rotation.z = clamp((s.ay||0)*0.011*rs, -0.08, 0.08); m.body.rotation.x = -clamp((s.ax||0)*0.006*rs, -0.05, 0.05);
   if (def.hydro && dt > 0){
     var soft = def.hydro === 'soft';
-    ent.hv = (ent.hv||0) - (soft ? 11 : 16)*dt; ent.hy = (ent.hy||0) + ent.hv*dt;
+    ent.hv = (ent.hv||0) - (soft ? 11 : 16)*(KD.grav || 1)*dt; ent.hy = (ent.hy||0) + ent.hv*dt;
     if (ent.hy < 0){
       if (ent.hv < -3 && ent === (game && game.me)) A.burst(220, 0.22, Math.min(0.6, -ent.hv*0.06));
       if (ent.hv < -1.2) ent.landT = performance.now();
@@ -1008,6 +1010,7 @@ function updateGame(dt){
   g.braking = inp.brake > 0 && c.u > 1;
   var rocket = KD.Rocket.is(c) && g.mode==='train';
   if (rocket && !frozen) KD.Rocket.frame(c, inp, A);
+  if (rocket && c.fly && c.y > 200 && !KD.hasSecret('moon')) unlockSecret('moon', 'SECRET UNLOCKED: Moon gravity. Switch it on in the pause menu (Free drift)');
   g.acc += dt; var steps = 0, imp = 0;
   while (g.acc >= STEP && steps < 12){
     if (!frozen){ if (rocket) KD.Rocket.step(c, inp, STEP, trk, S.assist); else c.step(inp, STEP, trk, S.assist); imp = Math.max(imp, c.impact); }
@@ -1103,6 +1106,25 @@ function frame(now){
   }
 }
 
+// ---------------- secrets ----------------
+function unlockSecret(k, msg){
+  try { localStorage.setItem('kd_sec_'+k, '1'); } catch(e){}
+  A.init(); [523, 659, 784, 1047].forEach(function(f, i){ setTimeout(function(){ A.beep(f, 0.18); }, i*110); });
+  toast(msg, '#ffd25a');
+}
+// the classic cheat code on the main menu: up up down down left right left right B A
+(function(){
+  var CODE = ['arrowup','arrowup','arrowdown','arrowdown','arrowleft','arrowright','arrowleft','arrowright','b','a'], pos = 0;
+  window.addEventListener('keydown', function(e){
+    if (cur !== 'menu' || (e.target && e.target.tagName === 'INPUT')) { pos = 0; return; }
+    var k = e.key.toLowerCase();
+    pos = (k === CODE[pos]) ? pos + 1 : (k === CODE[0] ? 1 : 0);
+    if (pos < CODE.length) return;
+    pos = 0;
+    if (KD.hasSecret('gold')){ toast('24K Gold is already in your garage (Paint, Finish)', '#ffd25a'); return; }
+    unlockSecret('gold', 'SECRET UNLOCKED: 24K Gold paint. Garage, Paint tab, Finish');
+  });
+})();
 // ---------------- secret: tap the menu logo 5 times quickly ----------------
 (function(){
   var taps = [], logo = document.querySelector('#scr-menu .logo');
