@@ -184,7 +184,7 @@ Car.prototype.collideTrack = function(trk, dt){
     var gh = trk.lotH ? trk.lotH(this.x, this.z) : 0, sh2 = Math.sin(this.h), ch2 = Math.cos(this.h);
     if (trk.lotH){ var hf = trk.lotH(this.x + sh2*1.3, this.z + ch2*1.3), hb = trk.lotH(this.x - sh2*1.3, this.z - ch2*1.3); this.pitch = Math.atan((hf - hb)/2.6); }
     // little jumps off the ramps: keep some height and fall back down
-    this.vy = (this.vy||0) - 9.8*dt; this.y += this.vy*dt;
+    this.vy = (this.vy||0) - 9.8*(KD.grav || 1)*dt; this.y += this.vy*dt;
     if (this.y <= gh){ var climb = (gh - (this.yPrevG||0))/Math.max(dt, 1e-3); this.y = gh; this.vy = Math.max(0, Math.min(6, climb*0.9)); if (gh < 0.05 && climb < 0.5) this.vy = 0; }
     this.yPrevG = gh;
   } else {
