@@ -22,7 +22,7 @@ N.cleanCfg = function(c){
   int('exhaust',0,KD.EXHAUSTS.length-1); int('livery',0,KD.LIVERIES.length-1); int('number',1,99); int('tint',0,3); int('interior',0,KD.INTERIOR.length-1);
   int('seats',0,1); int('cage',0,1); int('whiteLetters',0,1); int('horn',0,KD.HORNS.length-1); int('exSound',0,KD.EXSOUND.length-1); int('engineSnd',0,KD.ENGSND.length-1);
   int('engine',0,3); int('turbo',0,3); int('weight',0,3); int('susp',0,2); int('steerAdd',0,3); int('grip',0,2); int('diffType',0,2); int('gearing',0,2); int('bottle',0,2);
-  flt('wheelSize',0.9,1.15); flt('tireWidth',0,1); flt('poke',0,1); flt('stance',0,1); flt('camber',0,1);
+  flt('wheelSize',0.9,1.15); flt('tireWidth',0,1); flt('poke',0,1); flt('stance',0,1); flt('camber',0,1); flt('bounce',0.3,2);
   d.banner = str(c.banner, 18);
   return d;
 };
