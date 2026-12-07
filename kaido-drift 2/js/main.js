@@ -183,18 +183,26 @@ function readInput(){
   for (var j=0;j<pads.length;j++){ var pj = pads[j]; if (!pj) continue; if (pj.buttons[2] && pj.buttons[2].pressed) fire = 1; if (pj.buttons[4] && pj.buttons[4].pressed) alt = 1; if (pj.buttons[9] && pj.buttons[9].pressed) hop = 1; }
   return { steer:st, throttle:th, brake:br, hand:hb, nos:nos, fire:fire, alt:alt, hop:hop };
 }
-// lowrider hydraulics: tap J to hop, tap again as it comes down to pump it higher, hold J to keep bouncing
+// hydraulics. Lowrider: tap J to hop, tap again as the nose comes down (or hold J) to pump it
+// higher until the car stands up on its rear bumper. Luxury air suspension ('soft'): a small, calm
+// bounce that never grows, however often J is pressed.
 function hydroKick(ent, local){
-  var hy = ent.hy||0, hv = ent.hv||0;
-  if (hy > 0.14 || (hy > 0.02 && hv > 0)) return;           // only from the ground or while coming down
-  var now = performance.now(), catching = hv < -1 || now - (ent.landT||0) < 380;
-  ent.pump = catching ? Math.min(4, (ent.pump||0) + 1) : 0;
-  ent.hv = 3.6 + ent.pump*0.7; ent.kickT = now;                               // ~0.4 m first hop, up to ~1.3 m when pumped
-  if (local){ A.burst(2600, 0.16, 0.10, 'highpass'); A.burst(140, 0.12, 0.22); if (ent.model.def.song) KD.Clip.play(); }
+  var hy = ent.hy||0, hv = ent.hv||0, soft = ent.model.def.hydro === 'soft', now = performance.now();
+  if (soft){
+    if (hy > 0.03 || hv > 0.2) return;
+    ent.hv = 1.9; ent.pump = 0;                                // ~0.11 m, always the same
+  } else {
+    if (hy > 0.2 || (hy > 0.02 && hv > 0)) return;            // only from the ground or while coming down
+    var catching = hv < -1 || now - (ent.landT||0) < 380;
+    ent.pump = catching ? Math.min(8, (ent.pump||0) + 1) : 0;
+    ent.hv = 3.6 + ent.pump*0.8;                               // nose ~0.4 m on the first hop, ~3 m (almost vertical) when fully pumped
+  }
+  ent.kickT = now;
+  if (local){ A.burst(2600, 0.16, soft ? 0.05 : 0.10, 'highpass'); A.burst(140, 0.12, soft ? 0.1 : 0.22); if (ent.model.def.song) KD.Clip.play(); }
 }
 function hydroInput(ent, inp, local){
   if (!ent || !ent.model.def.hydro) return;
-  if (inp.hop && (!ent.hopHeld || (ent.hy||0) < 0.14)) hydroKick(ent, local);
+  if (inp.hop && (!ent.hopHeld || (ent.hy||0) < 0.2)) hydroKick(ent, local);
   ent.hopHeld = !!inp.hop;
 }
 
@@ -507,7 +515,7 @@ function makeCarEntity(cfg, isPlayer){
   if (S.gfx!=='low') model.root.traverse(function(c){ if (c.isMesh && c.parent!==model.root) c.castShadow = true; });
   scene.add(model.root);
   if (isPlayer && model.def.song) KD.Clip.prepare();
-  if (isPlayer && model.def.hydro) setTimeout(function(){ if (game && game.me && game.me.model === model) toast(isTouch ? 'Tap HOP to bounce' : 'Press J to bounce · tap it again as you land to go higher', '#ffc83d'); }, 900);
+  if (isPlayer && model.def.hydro) setTimeout(function(){ if (game && game.me && game.me.model === model) toast(model.def.hydro === 'soft' ? (isTouch ? 'Tap HOP to bounce' : 'Press J to bounce') : (isTouch ? 'Tap HOP, keep tapping to stand it up' : 'Press J to hop · keep tapping or hold J to stand it up'), '#ffc83d'); }, 900);
   return { model:model, cfg:cfg, smokeCol:new T.Color(cfg.smoke), lastSk:[null,null], player:isPlayer, wf:0 };
 }
 function removeEntity(e){ if (!e) return; scene.remove(e.model.root); disposeObj(e.model.root); }
@@ -661,18 +669,31 @@ function updateCarVisual(ent, s, dt, flags){
   var rs = s.roll||1;
   m.body.rotation.z = clamp((s.ay||0)*0.011*rs, -0.08, 0.08); m.body.rotation.x = -clamp((s.ax||0)*0.006*rs, -0.05, 0.05);
   if (def.hydro && dt > 0){
-    ent.hv = (ent.hv||0) - 16*dt; ent.hy = (ent.hy||0) + ent.hv*dt;
+    var soft = def.hydro === 'soft';
+    ent.hv = (ent.hv||0) - (soft ? 11 : 16)*dt; ent.hy = (ent.hy||0) + ent.hv*dt;
     if (ent.hy < 0){
-      if (ent.hv < -3 && ent === (game && game.me)) A.burst(220, 0.22, Math.min(0.5, -ent.hv*0.06));
+      if (ent.hv < -3 && ent === (game && game.me)) A.burst(220, 0.22, Math.min(0.6, -ent.hv*0.06));
       if (ent.hv < -1.2) ent.landT = performance.now();
-      ent.hy = 0; ent.hv = ent.hv < -1.2 ? -ent.hv*0.3 : 0;
+      ent.hy = 0; ent.hv = soft ? (ent.hv < -0.6 ? -ent.hv*0.35 : 0) : (ent.hv < -1.2 ? -ent.hv*0.3 : 0);
     }
-    // springs extend first, then the whole car (wheels too) leaves the ground; nose kicks up like a hopper
-    var hy = ent.hy, sus = Math.min(hy, 0.32), lift = Math.max(0, hy - 0.32);
-    root.position.y += lift;
-    m.body.position.y = m.bodyY + sus;
-    m.body.rotation.x -= Math.min(hy, 0.9)*0.32 + clamp(ent.hv*0.012, -0.05, 0.05);
-    m.body.rotation.z += Math.sin(hy*7)*hy*0.07;
+    var hy = ent.hy;
+    if (soft){
+      // air suspension: only the body floats up and settles, nose lifts a touch
+      m.body.position.y = m.bodyY + hy;
+      m.body.rotation.x -= hy*0.12;
+    } else {
+      // hopper: the front axle is thrown up (hy = front lift), the car pivots on the rear wheels,
+      // and once the rear bumper touches the road it stands on the bumper, up to about 85 degrees
+      var th = Math.min(1.48, Math.asin(Math.min(1, hy/def.L))), an = -th, ca = Math.cos(an), sa = Math.sin(an);
+      var rr = m.r || def.r, zr = -def.L/2;
+      var dy = rr - (rr*ca - zr*sa), dz = zr - (rr*sa + zr*ca);
+      var zb = zr - Math.max(0.3, def.len - def.L - def.fo), yb = 0.2, yB = yb*ca - zb*sa + dy;
+      if (yB < 0.03) dy += 0.03 - yB;
+      root.rotation.x -= th;
+      root.position.y += dy; root.position.x += sh*dz; root.position.z += ch*dz;
+      m.body.position.y = m.bodyY + Math.min(hy, 0.12);
+      m.body.rotation.z += Math.sin(hy*5)*Math.min(hy, 1)*0.05;
+    }
   }
   // wheel spin: cap visual step per frame so fast spokes never strobe into looking locked
   var cap = 0.42;
