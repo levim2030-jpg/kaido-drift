@@ -64,6 +64,7 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
     <div class="logo"><h1>KAIDO<br><span>DRIFT</span></h1><div class="jp">峠 ドリフト ・ night touge club</div></div>
     <button class="btn primary" data-go="train">Free Drift <small>training, no pressure</small></button>
     <button class="btn" data-go="race">Race vs Bots <small>up to 5 rivals</small></button>
+    <button class="btn" data-go="combat">Combat <small>armed cars, wreck your rivals</small></button>
     <button class="btn" data-go="online">Online <small>lobbies, up to 14 drivers</small></button>
     <button class="btn" data-go="garage">Garage <small>paint, wheels, aero, tune</small></button>
     <button class="btn" data-go="settings">Settings <small>controls, assist, audio</small></button>
@@ -122,6 +123,8 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 .cmeta{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:8px 12px 0}
 .carbtn b{font-family:"Dela Gothic One";font-weight:400;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .carbtn em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.06em}
+.cathead{grid-column:1/-1;font-family:"Dela Gothic One";font-size:15px;letter-spacing:.04em;color:var(--dim);margin:10px 2px 0}
+.cathead:first-child{margin-top:0}.wtag{color:#ff2d55!important}
 .carbtn span{font-size:12px;color:var(--dim);padding:0 12px}
 #scr-garage.wide .gpanel{width:min(50vw,760px)}
 #scr-garage.wide .ghint{display:none}
@@ -166,6 +169,9 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
     <div style="font-size:13px;color:var(--dim)">Higher keeps you sideways with less counter-steer. Lower is closer to a real car.</div>
     <div class="label">Volume</div>
     <input type="range" id="setVol" min="0" max="1" step="0.05">
+    <div class="label">Engine volume</div>
+    <input type="range" id="setEngVol" min="0" max="1" step="0.05">
+    <div style="font-size:12px;color:var(--dim);margin-top:6px">Engine recordings from Bungee Engine Audio by Leon (MIT license).</div>
     <div class="opts">
       <div><div class="label">Graphics</div><div class="row" data-set="gfx"></div></div>
       <div><div class="label">Speed units</div><div class="row" data-set="units"></div></div>
@@ -318,6 +324,8 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 #touch button.on{background:rgba(255,45,85,.55)}
 #touch .tl1{left:12px;bottom:24px;width:76px;height:76px}#touch .tl2{left:98px;bottom:24px;width:76px;height:76px}
 #touch .tr1{right:12px;bottom:24px;width:88px;height:88px}#touch .tr2{right:110px;bottom:24px;width:70px;height:70px;font-size:12px}#touch .tr4{right:22px;bottom:124px;width:66px;height:66px;font-size:12px;border-color:#3fa9ff}#touch .tr3{right:110px;bottom:104px;width:70px;height:70px;font-size:11px}
+#touch .tx1{right:200px;bottom:124px;width:66px;height:66px;font-size:12px;border-color:#ff2d55}#touch .tx2{right:276px;bottom:124px;width:58px;height:58px;font-size:11px;border-color:#ffb347}#touch .tx3{left:22px;bottom:124px;width:62px;height:62px;font-size:12px;border-color:#b388ff}
+#touch .cmb,#touch .hyd{display:none}#touch.combat .cmb{display:block}#touch.hydro .hyd{display:block}
 body.touch .speedo{bottom:190px}body.touch .nosbar{bottom:310px}body.touch .score{bottom:190px}body.touch .tip{display:none}
 </style>
 <div id="touch">
@@ -327,6 +335,9 @@ body.touch .speedo{bottom:190px}body.touch .nosbar{bottom:310px}body.touch .scor
   <button data-k="brake" class="tr2">BRAKE</button>
   <button data-k="gas" class="tr1">GAS</button>
   <button data-k="nos" class="tr4">NOS</button>
+  <button data-k="fire" class="tx1 cmb">FIRE</button>
+  <button data-k="alt" class="tx2 cmb">ALT</button>
+  <button data-k="hop" class="tx3 hyd">HOP</button>
 </div>
 
 <section id="scr-pause" class="screen" style="z-index:8;background:rgba(7,8,12,.55)">
@@ -364,6 +375,7 @@ body.touch .speedo{bottom:190px}body.touch .nosbar{bottom:310px}body.touch .scor
 <script src="js/fx.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/net.js"></script>
+<script src="js/combat.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
