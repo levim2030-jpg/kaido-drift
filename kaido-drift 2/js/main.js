@@ -557,7 +557,7 @@ function buildGame(mode, trackId, opts, mp){
   var g = trk.gridSlot(slot);
   if (mode==='train' && !trk.lot) g = trk.gridSlot(0);
   if (mode==='combat' || (mode==='mp' && opts.mode==='combat')){
-    KD.Combat.start(game, { scene:scene, send:function(ev){ if (game.mode==='mp') N.event(ev); }, toast:toast,
+    KD.Combat.start(game, { scene:scene, camera:camera, send:function(ev){ if (game.mode==='mp') N.event(ev); }, toast:toast,
       respawn:function(){ var c2 = game.car; if (game.trk.lot){ c2.place((Math.random()-0.5)*240, (Math.random()-0.5)*240, 0, Math.random()*6.28, 0); } else { var gi = game.trk.gridSlot(Math.floor(Math.random()*8)), q = Math.floor(Math.random()*game.trk.N); c2.place(game.trk.X[q], game.trk.Z[q], game.trk.H[q], game.trk.HD[q], q); } c2.wvx = c2.wvz = 0; },
       myName:function(){ return S.name; }, nameOf:function(id){ var p = N.player && N.player(id); return p ? p.name : ''; },
       finish:function(){ if (game) showResults(); } });
