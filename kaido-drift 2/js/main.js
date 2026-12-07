@@ -5,7 +5,7 @@ var T = THREE, $ = function(id){ return document.getElementById(id); };
 // ---------------- persistence ----------------
 function load(k, d){ try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
 function save(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
-var S = Object.assign({ name:'Driver'+(100+Math.floor(Math.random()*900)), assist:0.5, vol:0.7, gfx:'ultra', units:'kmh' }, load('kd_set', {}));
+var S = Object.assign({ name:'Driver'+(100+Math.floor(Math.random()*900)), assist:0.5, vol:0.7, engVol:0.6, gfx:'ultra', units:'kmh' }, load('kd_set', {}));
 var GAR = load('kd_gar2', null) || { cur:'kitsune', cfgs:{} };
 if (!KD.CARS.some(function(c){ return c.id===GAR.cur; })) GAR.cur = 'kitsune';
 var STATS = load('kd_stats', null) || { best:{}, lap:{} };
@@ -179,7 +179,16 @@ function readInput(){
     if ((p.buttons[1] && p.buttons[1].pressed) || (p.buttons[5] && p.buttons[5].pressed)) nos = 1;
     var cb = p.buttons[3] && p.buttons[3].pressed; if (cb && !padPrev.c) nextCam(); padPrev.c = cb;
   }
-  return { steer:st, throttle:th, brake:br, hand:hb, nos:nos };
+  var fire = keys['f'] || touch.fire ? 1 : 0, alt = keys['g'] || touch.alt ? 1 : 0, hop = keys['j'] || touch.hop ? 1 : 0;
+  for (var j=0;j<pads.length;j++){ var pj = pads[j]; if (!pj) continue; if (pj.buttons[2] && pj.buttons[2].pressed) fire = 1; if (pj.buttons[4] && pj.buttons[4].pressed) alt = 1; if (pj.buttons[9] && pj.buttons[9].pressed) hop = 1; }
+  return { steer:st, throttle:th, brake:br, hand:hb, nos:nos, fire:fire, alt:alt, hop:hop };
+}
+// lowrider hydraulics: tap J to hop, hold J while stopped to keep bouncing
+function hydroInput(ent, inp, dt){
+  if (!ent || !ent.model.def.hydro) return;
+  if (inp.hop && !ent.hopHeld && (ent.hy||0) < 0.05) ent.hv = 4.2;
+  if (inp.hop && (ent.hy||0) < 0.02 && game && Math.abs(game.car.u) < 2) ent.hv = 3.6;
+  ent.hopHeld = !!inp.hop;
 }
 
 // ---------------- screens + UI sounds ----------------
@@ -190,6 +199,7 @@ function show(name){
   cur = name;
   $('hud').classList.toggle('on', !!game && (name==='game' || name==='pause' || name==='results'));
   $('touch').classList.toggle('on', isTouch && name==='game');
+  $('touch').classList.toggle('combat', !!(game && KD.Combat.active)); $('touch').classList.toggle('hydro', !!(game && game.me && game.me.model.def.hydro));
   if (!game && name==='menu') gOrbit.auto = true;
   if (gModel) gModel.setLights(name==='garage' && gTab==='Lights');
   if (name!=='game') $('nosfx').classList.remove('on');
@@ -209,7 +219,7 @@ document.addEventListener('input', function(e){ if (e.target.type==='range'){ va
 document.addEventListener('click', function(e){
   var b = e.target.closest('[data-go]'); if (!b) return;
   var g = b.dataset.go;
-  if (g==='train' || g==='race') openSetup(g);
+  if (g==='train' || g==='race' || g==='combat') openSetup(g);
   else if (g==='garage'){ garageFrom = 'menu'; openGarage(); }
   else if (g==='settings'){ settingsFrom = cur; openSettings(); }
   else if (g==='online') openOnline();
@@ -235,11 +245,12 @@ var setup = { mode:'train', track:'kurogane', laps:3, bots:4, diff:1 };
 var OPTS = { laps:[1,2,3,5], bots:[1,2,3,4,5], diff:['Easy','Medium','Hard'] };
 function openSetup(mode){
   setup.mode = mode;
-  $('setupTitle').textContent = mode==='race' ? 'Race vs Bots' : 'Free Drift';
-  $('setupSub').textContent = mode==='race' ? 'First across the line wins. Nitrous refills while you drift.' : 'Pick a track. Learn to hold angle and link corners. No timer, no pressure.';
-  $('raceOpts').style.display = mode==='race' ? '' : 'none';
-  var defs = KD.TRACKS.filter(function(t){ return mode==='race' ? !t.lot : true; });
-  if (mode==='race' && setup.track==='lot') setup.track = 'kurogane';
+  $('setupTitle').textContent = mode==='race' ? 'Race vs Bots' : mode==='combat' ? 'Combat' : 'Free Drift';
+  $('setupSub').textContent = mode==='race' ? 'First across the line wins. Nitrous refills while you drift.' : mode==='combat' ? 'Weaponized cars only. F fires guns, G fires missiles or drops mines. First to 5 wrecks wins.' : 'Pick a track. Learn to hold angle and link corners. No timer, no pressure.';
+  $('raceOpts').style.display = mode==='race' || mode==='combat' ? '' : 'none';
+  document.querySelector('[data-opt="laps"]').parentElement.style.display = mode==='combat' ? 'none' : '';
+  var defs = KD.TRACKS.filter(function(t){ return mode!=='train' ? !t.lot : true; });
+  if (mode!=='train' && setup.track==='lot') setup.track = 'kurogane';
   $('trackGrid').innerHTML = defs.map(function(t){
     var best = STATS.best[t.id] ? 'Best drift '+fmt(STATS.best[t.id]) : t.desc;
     var lap = STATS.lap[t.id] ? ' · Best lap '+fmtT(STATS.lap[t.id]) : '';
@@ -256,11 +267,16 @@ function openSetup(mode){
     row.querySelectorAll('button').forEach(function(b){ b.onclick = function(){ setup[k] = +b.dataset.v; row.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x===b); }); }; });
   });
 }
-$('startBtn').onclick = function(){ startGame(setup.mode, setup.track, setup); };
+$('startBtn').onclick = function(){
+  var weap = KD.isWeap(GAR.cur);
+  if (setup.mode==='combat'){ setup.carId = weap ? GAR.cur : (GAR.wcar || 'bulwark'); if (!weap) toast('Combat uses weaponized cars: driving the '+KD.carDef(setup.carId).name); }
+  else { setup.carId = null; if (weap){ toast('Weaponized cars are for Combat mode only. Pick another car in the Garage.', '#ff2d55'); return; } }
+  startGame(setup.mode, setup.track, setup);
+};
 
 // settings
 function openSettings(){
-  $('setName').value = S.name; $('setAssist').value = S.assist; $('setVol').value = S.vol; $('assistVal').textContent = Math.round(S.assist*100)+'%';
+  $('setName').value = S.name; $('setAssist').value = S.assist; $('setVol').value = S.vol; $('setEngVol').value = S.engVol; $('assistVal').textContent = Math.round(S.assist*100)+'%';
   [['gfx',[['ultra','Ultra (glow)'],['high','High'],['low','Performance']]],['units',[['kmh','km/h'],['mph','mph']]]].forEach(function(o){
     var row = document.querySelector('[data-set="'+o[0]+'"]');
     row.innerHTML = o[1].map(function(v){ return '<button class="chip'+(S[o[0]]===v[0]?' on':'')+'" data-v="'+v[0]+'">'+v[1]+'</button>'; }).join('');
@@ -270,6 +286,8 @@ function openSettings(){
 }
 $('setAssist').oninput = function(){ S.assist = +this.value; $('assistVal').textContent = Math.round(S.assist*100)+'%'; };
 $('setVol').oninput = function(){ S.vol = +this.value; A.setVol(S.vol); };
+$('setEngVol').oninput = function(){ S.engVol = +this.value; A.setEngVol(S.engVol); A.init(); A.ui('rev', curCfg()); };
+A.setEngVol(S.engVol==null ? 0.6 : S.engVol);
 function saveSettings(){ S.name = N.cleanName($('setName').value || S.name); save('kd_set', S); postOff = false; resize(); renderer.shadowMap.enabled = S.gfx!=='low'; if (N.lobby) N.setMe({ name:S.name }); }
 
 // ---------------- garage UI ----------------
@@ -306,7 +324,7 @@ function carStats(cfg){
     + statRow('Steering', p.lock*57.3/70, Math.round(p.lock*57.3)+'°') + statRow('Nitrous', p.nosCap/5, p.nosCap.toFixed(1)+' s');
 }
 var DIFFCOL = { Easy:'#39d353', Medium:'#ffc83d', Hard:'#ff2d55' };
-var ENGNAME = { i3:'Inline-3', i4:'Inline-4', i6:'Inline-6', v6:'V6', rotary:'Rotary' };
+var ENGNAME = { i3:'Inline-3', i4:'Inline-4', i6:'Inline-6', v2:'V-twin', v4:'V4', v6:'V6', v8:'V8', v10:'V10', v12:'V12', v16:'V16', rotary:'Rotary', ev:'Electric' };
 function renderSpec(){
   var d = KD.carDef(GAR.cur), c = curCfg();
   $('gspec').innerHTML = '<div class="sptop"><div><div class="sptag">'+esc(d.tag)+'</div><h3>'+esc(d.name)+'</h3></div><em style="color:'+DIFFCOL[d.diff]+';border-color:'+DIFFCOL[d.diff]+'">'+d.diff.toUpperCase()+'</em></div>'
@@ -357,9 +375,12 @@ function renderGarage(){
   $('gtabs').innerHTML = TABS.map(function(t){ return '<button class="chip'+(t===gTab?' on':'')+'" data-tab="'+t+'">'+t+'</button>'; }).join('');
   var c = curCfg(), h = '';
   if (gTab==='Car'){
-    h = '<div class="cars">'+KD.CARS.map(function(d){ var th = thumbs[d.id];
+    var lastCat = null;
+    h = '<div class="cars">'+KD.CARS.map(function(d){ var th = thumbs[d.id], head = '';
+      if (d.cat !== lastCat){ lastCat = d.cat; head = '<div class="cathead">'+esc(d.cat === 'Weaponized' ? 'Weaponized · Combat only' : d.cat)+'</div>'; }
+      return head + (function(){
       return '<button class="carbtn'+(d.id===GAR.cur?' on':'')+'" data-car="'+d.id+'"><div class="cthumb">'+(th ? '<img alt="" src="'+th.url+'">' : '<i></i>')+'</div>'
-        +'<div class="cmeta"><b>'+esc(d.name)+'</b><em style="color:'+DIFFCOL[d.diff]+'">'+d.diff.toUpperCase()+'</em></div><span>'+esc(d.tag)+' · '+Math.round(d.power/745.7)+' hp</span></button>'; }).join('')+'</div>';
+        +'<div class="cmeta"><b>'+esc(d.name)+'</b><em style="color:'+DIFFCOL[d.diff]+'">'+d.diff.toUpperCase()+'</em></div><span>'+esc(d.tag)+' · '+Math.round(d.power/745.7)+' hp</span></button>'; })(); }).join('')+'</div>';
     h += '<div class="specmob">'+L('Current build')+carStats(c)+'</div>';
     renderSpec(); queueThumbs();
   } else if (gTab==='Paint'){
@@ -407,7 +428,7 @@ function renderGarage(){
 $('gtabs').addEventListener('click', function(e){ var b = e.target.closest('[data-tab]'); if (!b) return; setTab(b.dataset.tab); });
 $('gbody').addEventListener('click', function(e){
   var car = e.target.closest('[data-car]');
-  if (car){ GAR.cur = car.dataset.car; saveGar(); rebuildPreview(); document.querySelectorAll('.carbtn').forEach(function(x){ x.classList.toggle('on', x===car); }); renderSpec(); var sm = document.querySelector('.specmob'); if (sm) sm.innerHTML = L('Current build')+carStats(curCfg()); gOrbit.auto = true; return; }
+  if (car){ GAR.cur = car.dataset.car; if (KD.isWeap(GAR.cur)) GAR.wcar = GAR.cur; saveGar(); rebuildPreview(); document.querySelectorAll('.carbtn').forEach(function(x){ x.classList.toggle('on', x===car); }); renderSpec(); var sm = document.querySelector('.specmob'); if (sm) sm.innerHTML = L('Current build')+carStats(curCfg()); gOrbit.auto = true; return; }
   var b = e.target.closest('[data-v]'); if (!b || b.tagName==='INPUT') return;
   var wrap = b.parentElement, key = wrap.dataset.key; if (!key) return;
   focusPart(key);
@@ -469,7 +490,9 @@ var TIPS = ['Tap <b>Space</b> while turning to kick the rear out, then get back 
   'Throttle controls angle: <b>more gas, more angle</b>. Lift to straighten',
   'Drifting refills <b>nitrous</b>. Hit <b>Shift</b> on corner exit to get your speed back',
   'Link corners without straightening to build the <b>multiplier</b>',
-  'Hit a wall and you lose the combo. <b>C</b> camera, <b>R</b> reset, <b>H</b> horn'];
+  'Hit a wall and you lose the combo. <b>C</b> camera, <b>R</b> reset, <b>H</b> horn',
+  'Press <b>Esc</b> and pick <b>Change car</b> to swap cars without leaving free roam',
+  'Lowrider? Tap <b>J</b> to hit the hydraulics. Hold it while stopped to keep bouncing'];
 
 function makeCarEntity(cfg, isPlayer){
   var model = KD.buildCar(cfg, { texSize: isPlayer ? 2048 : 1024 });
@@ -480,6 +503,7 @@ function makeCarEntity(cfg, isPlayer){
 function removeEntity(e){ if (!e) return; scene.remove(e.model.root); disposeObj(e.model.root); }
 function clearGame(){
   if (!game) return;
+  KD.Combat.stop();
   scene.remove(game.trk.group); disposeObj(game.trk.group);
   removeEntity(game.me); game.bots.forEach(function(b){ removeEntity(b.ent); });
   Object.keys(game.rem).forEach(function(k){ removeEntity(game.rem[k]); });
@@ -501,7 +525,8 @@ function buildGame(mode, trackId, opts, mp){
   var def = KD.TRACKS.find(function(t){ return t.id===trackId; }) || KD.TRACKS[0];
   var trk = KD.buildTrack(def);
   scene.add(trk.group); applyTheme(trk.theme);
-  var cfg = JSON.parse(JSON.stringify(curCfg()));
+  var meP = mode==='mp' && N.player ? N.player(N.me) : null;
+  var cfg = JSON.parse(JSON.stringify(opts.carId ? cfgOf(opts.carId) : (meP && meP.cfg ? meP.cfg : curCfg())));
   var car = new KD.Car(cfg);
   game = { mode:mode, trk:trk, car:car, me:makeCarEntity(cfg, true), bots:[], rem:{}, t:0, acc:0, paused:false,
     smoke:new KD.Smoke(scene, 1600), skids:new KD.Skids(scene, 2800),
@@ -511,18 +536,19 @@ function buildGame(mode, trackId, opts, mp){
   headL.color.set(cfg.lights);
   prepMinimap(trk);
   var slot = 0;
-  if (mode==='race'){
+  if (mode==='race' || mode==='combat'){
     var n = opts.bots||3, skill = [0.8, 0.9, 0.99][opts.diff==null?1:opts.diff];
     var prof = KD.speedProfile(trk, 10.5, 64, 7.5, 12);
     for (var i=0;i<n;i++){
-      var bc = KD.defaultCfg(KD.CARS[(i*3+1)%KD.CARS.length].id); bc.paint = KD.PAINTS[(i*5+3)%KD.PAINTS.length]; bc.rim = i%KD.RIMS.length; bc.spoiler = 1+i%5; bc.livery = [1,5,6,10,15][i%5]; bc.number = 10+i*7;
+      var pool = KD.CARS.filter(function(cd){ return mode==='combat' ? !!cd.weap : !cd.weap; });
+      var bc = KD.defaultCfg(pool[(mode==='combat' ? i : i*3+1)%pool.length].id); bc.paint = KD.PAINTS[(i*5+3)%KD.PAINTS.length]; bc.rim = i%KD.RIMS.length; bc.spoiler = 1+i%5; bc.livery = [1,5,6,10,15][i%5]; bc.number = 10+i*7;
       bc.smoke = KD.SMOKE[(i+1)%KD.SMOKE.length]; bc.kit = i%3; bc.stance = 0.7;
       var bot = new KD.Bot(trk, i, prof, skill*(1 - i*0.012), bc, BOTNAMES[i]);
       bot.ent = makeCarEntity(bc, false); bot.ent.model.root.add(nameSprite(bot.name, '#f4f2ee'));
       game.bots.push(bot);
     }
     slot = n;
-    game.race = { phase:'count', t:-3.2, laps:opts.laps||3, cross:0, half:true, lapStart:0, best:0, lapTimes:[], prevI:-1, fin:0, beeps:0 };
+    if (mode==='race') game.race = { phase:'count', t:-3.2, laps:opts.laps||3, cross:0, half:true, lapStart:0, best:0, lapTimes:[], prevI:-1, fin:0, beeps:0 };
   }
   if (mode==='mp' && opts.mode==='race' && !trk.lot){
     slot = Math.max(0, opts.slot||0);
@@ -530,6 +556,12 @@ function buildGame(mode, trackId, opts, mp){
   } else if (mode==='mp') slot = (opts.slot||0);
   var g = trk.gridSlot(slot);
   if (mode==='train' && !trk.lot) g = trk.gridSlot(0);
+  if (mode==='combat' || (mode==='mp' && opts.mode==='combat')){
+    KD.Combat.start(game, { scene:scene, send:function(ev){ if (game.mode==='mp') N.event(ev); }, toast:toast,
+      respawn:function(){ var c2 = game.car; if (game.trk.lot){ c2.place((Math.random()-0.5)*240, (Math.random()-0.5)*240, 0, Math.random()*6.28, 0); } else { var gi = game.trk.gridSlot(Math.floor(Math.random()*8)), q = Math.floor(Math.random()*game.trk.N); c2.place(game.trk.X[q], game.trk.Z[q], game.trk.H[q], game.trk.HD[q], q); } c2.wvx = c2.wvz = 0; },
+      myName:function(){ return S.name; }, nameOf:function(id){ var p = N.player && N.player(id); return p ? p.name : ''; },
+      finish:function(){ if (game) showResults(); } });
+  }
   car.place(g.x, g.z, g.h, g.heading, g.i);
   if (mode!=='race' && !game.race) car.nos = 0.6;
   $('tip').style.display = mode==='train' ? '' : 'none';
@@ -561,6 +593,7 @@ function renderPause(){
     if (N.isHost) btns.push(['lobby','Back to lobby (everyone)','']);
     btns.push(['settings','Settings',''], ['quit','Leave lobby','']);
   } else btns.push(['restart','Restart',''], ['settings','Settings',''], ['quit','Main menu','']);
+  if (canSwap()) btns.splice(1, 0, ['car','Change car','']);
   $('pauseRoom').innerHTML = room;
   $('pauseBtns').innerHTML = btns.map(function(x){ return '<button class="btn '+x[2]+'" data-p="'+x[0]+'" style="justify-content:center">'+x[1]+'</button>'; }).join('');
 }
@@ -571,7 +604,22 @@ $('pauseBtns').addEventListener('click', function(e){
   else if (a==='settings'){ settingsFrom = 'pause'; openSettings(); }
   else if (a==='lobby') N.endGame();
   else if (a==='quit') quitToMenu();
+  else if (a==='car'){
+    $('pauseRoom').innerHTML = '<div class="label">Pick a car (keeps your paint and parts)</div><div class="row" id="swapList" style="max-height:46vh;overflow:auto">'+KD.CARS.filter(function(d){ return !d.weap; }).map(function(d){ return '<button class="chip'+(d.id===game.me.cfg.car?' on':'')+'" data-swap="'+d.id+'">'+esc(d.name)+' <span style="opacity:.6">'+esc(d.cat)+'</span></button>'; }).join('')+'</div>';
+  }
 });
+$('pauseRoom').addEventListener('click', function(e){ var b = e.target.closest('[data-swap]'); if (b) swapCar(b.dataset.swap); });
+function canSwap(){ return game && !KD.Combat.active && !game.race && (game.mode==='train' || game.mode==='mp'); }
+// switch cars without leaving free roam: same spot, same speed
+function swapCar(id){
+  if (!canSwap()) return;
+  GAR.cur = id; saveGar(); rebuildPreview();
+  var old = game.car, cfg = JSON.parse(JSON.stringify(curCfg())), nc = new KD.Car(cfg);
+  nc.place(old.x, old.z, old.y, old.h, old.hint); nc.wvx = old.wvx; nc.wvz = old.wvz; nc.syncLocal(); nc.nos = old.nos;
+  removeEntity(game.me); game.me = makeCarEntity(cfg, true); game.car = nc; headL.color.set(cfg.lights);
+  if (game.mode==='mp') N.setMe({ cfg:cfg });
+  A.ui('rev', cfg); toast(KD.carDef(id).name); resume();
+}
 
 // ---------------- drift scoring ----------------
 function endDrift(crash){
@@ -602,12 +650,17 @@ function updateCarVisual(ent, s, dt, flags){
   root.rotation.order = 'YXZ'; root.rotation.y = s.h; root.rotation.x = -(s.pitch||0);
   var rs = s.roll||1;
   m.body.rotation.z = clamp((s.ay||0)*0.011*rs, -0.08, 0.08); m.body.rotation.x = -clamp((s.ax||0)*0.006*rs, -0.05, 0.05);
+  if (def.hydro){
+    ent.hv = (ent.hv||0) - 16*dt; ent.hy = (ent.hy||0) + ent.hv*dt;
+    if (ent.hy < 0){ ent.hy = 0; ent.hv = ent.hv < -1.2 ? -ent.hv*0.35 : 0; }
+    m.body.position.y = m.bodyY + ent.hy; m.body.rotation.x += Math.sin(ent.hy*9)*ent.hy*0.25; m.body.rotation.z += Math.cos(ent.hy*7)*ent.hy*0.12;
+  }
   // wheel spin: cap visual step per frame so fast spokes never strobe into looking locked
   var cap = 0.42;
   ent.vf = (ent.vf||0) + clamp(((s.wf||0) - (ent.pf==null?(s.wf||0):ent.pf)), -cap, cap); ent.pf = s.wf||0;
   ent.vr = (ent.vr||0) + clamp(((s.wr!=null?s.wr:s.wf||0) - (ent.pr==null?(s.wr!=null?s.wr:s.wf||0):ent.pr)), -cap, cap); ent.pr = s.wr!=null?s.wr:(s.wf||0);
   m.wheels.forEach(function(w){ if (w.front) w.pivot.rotation.y = s.delta||0; w.spin.rotation.x = w.front ? ent.vf : ent.vr; });
-  var bf = (s.backfire||0) > 0 && Math.random() > 0.3 && A.engineOf(ent.cfg)!=='ev';
+  var bf = (s.backfire||0) > 0 && Math.random() > 0.55 && A.engineOf(ent.cfg)!=='ev';
   m.flames.forEach(function(f){ f.visible = bf; if (bf){ var fs = 0.35+Math.random()*0.45; f.scale.set(fs*0.7, fs, fs); } });
   m.nos.forEach(function(f){ f.visible = !!s.nos; if (s.nos){ var k = 0.75+Math.random()*0.35; f.scale.set(0.45*k, 0.9*k, 1); } });
   m.setBrake(!!s.brake);
@@ -720,6 +773,15 @@ function raceStandings(){
   return list;
 }
 function showResults(){
+  if (KD.Combat.active){
+    var rows = KD.Combat.standings(), meId = (N.me || 'me');
+    $('resTitle').textContent = KD.Combat.winner === meId ? 'You win!' : 'Combat over';
+    $('resSub').textContent = game.trk.def.name+' · first to 5 wrecks';
+    $('resList').innerHTML = rows.map(function(e,i){ return '<div class="'+(e.id===meId?'me':'')+'"><b>'+(i+1)+'</b><span>'+esc(e.id===meId ? S.name+' (you)' : e.name)+'</span><em></em><span>'+e.k+' wrecks</span></div>'; }).join('') || '<div><span>No wrecks</span></div>';
+    var cb = game.mode==='combat' ? [['againc','Play again','primary'],['menu','Main menu','']] : N.isHost ? [['lobby','Back to lobby (everyone)','primary']] : [['leave','Leave lobby','']];
+    $('resBtns').innerHTML = cb.map(function(x){ return '<button class="btn '+x[2]+'" data-r="'+x[0]+'" style="justify-content:center">'+x[1]+'</button>'; }).join('');
+    show('results'); return;
+  }
   var r = game.race, list = raceStandings(), N0 = game.trk.N;
   if (game.mode==='race'){
     var total = (r.laps+1)*N0;
@@ -737,6 +799,7 @@ function showResults(){
 $('resBtns').addEventListener('click', function(e){
   var b = e.target.closest('[data-r]'); if (!b) return; var a = b.dataset.r;
   if (a==='again') startGame('race', game.trk.def.id, setup);
+  else if (a==='againc') startGame('combat', game.trk.def.id, setup);
   else if (a==='menu' || a==='leave') quitToMenu();
   else if (a==='lobby') N.endGame();
   else if (a==='free'){ game.race = null; show('game'); }
@@ -776,7 +839,7 @@ function renderLobby(){
   $('lbCount').textContent = L0.players.length+' / '+N.MAX;
   $('lbPlayers').innerHTML = L0.players.map(function(p){
     var badge = p.host ? '<span class="rdy on" style="background:var(--red)">HOST</span>' : '<span class="rdy'+(p.ready?' on':'')+'">'+(p.ready?'READY':'NOT READY')+'</span>';
-    return '<div class="'+(p.id===N.me?'me':'')+'"><b>'+esc(p.name)+(p.id===N.me?' (you)':'')+'</b><em>'+esc(carName(p.cfg.car))+'</em>'+badge+'</div>';
+    return '<div class="'+(p.id===N.me?'me':'')+'"><b>'+esc(p.name)+(p.id===N.me?' (you)':'')+'</b><em>'+esc(carName(p.cfg.car))+(KD.isWeap(p.cfg.car)?' · armed':'')+'</em>'+badge+'</div>';
   }).join('');
   $('lbHostNote').textContent = host ? '' : '(host picks)';
   if (!mapsBuilt || $('lbMaps').dataset.host !== String(host)){
@@ -786,15 +849,20 @@ function renderLobby(){
   }
   document.querySelectorAll('#lbMaps button').forEach(function(b){ b.classList.toggle('on', b.dataset.t===L0.track); });
   var lot = L0.track==='lot';
-  $('lbMode').innerHTML = [['free','Free drift'],['race','Race']].map(function(m){ return '<button class="chip'+(L0.mode===m[0]?' on':'')+'" data-m="'+m[0]+'"'+(host && !(lot && m[0]==='race')?'':' disabled')+'>'+m[1]+'</button>'; }).join('');
+  $('lbMode').innerHTML = [['free','Free drift'],['race','Race'],['combat','Combat']].map(function(m){ return '<button class="chip'+(L0.mode===m[0]?' on':'')+'" data-m="'+m[0]+'"'+(host && !(lot && m[0]==='race')?'':' disabled')+'>'+m[1]+'</button>'; }).join('');
   $('lbLaps').innerHTML = L0.mode==='race' ? [1,2,3,5].map(function(l){ return '<button class="chip'+(L0.laps===l?' on':'')+'" data-l="'+l+'"'+(host?'':' disabled')+'>'+l+' lap'+(l>1?'s':'')+'</button>'; }).join('') : '';
   var others = L0.players.filter(function(p){ return !p.host; }), notReady = others.filter(function(p){ return !p.ready; });
+  // weaponized cars only fight weaponized cars
+  var combat = L0.mode==='combat', badCar = L0.players.filter(function(p){ return KD.isWeap(p.cfg.car) !== combat; }), meBad = me && KD.isWeap(me.cfg.car) !== combat;
   $('lbReady').style.display = host ? 'none' : '';
   $('lbReady').textContent = me && me.ready ? 'Not ready' : 'Ready';
   $('lbReady').classList.toggle('primary', !(me && me.ready));
   $('lbStart').style.display = host ? '' : 'none';
-  $('lbStart').disabled = host && notReady.length > 0;
+  $('lbStart').disabled = host && (notReady.length > 0 || badCar.length > 0);
+  $('lbReady').disabled = !!meBad && !(me && me.ready);
   $('lbStart').style.opacity = $('lbStart').disabled ? 0.45 : 1;
+  if (meBad) { $('lbErr').textContent = combat ? 'Combat needs a weaponized car: open Garage and pick one (Weaponized category).' : 'Weaponized cars are only for Combat. Open Garage and pick a normal car.'; return; }
+  if (host && badCar.length){ $('lbErr').textContent = badCar.map(function(p){ return p.name; }).slice(0,3).join(', ')+(combat ? ' needs a weaponized car for Combat.' : ' has a weaponized car (Combat only).'); return; }
   $('lbErr').textContent = host ? (notReady.length ? 'Waiting for '+notReady.map(function(p){ return p.name; }).slice(0,3).join(', ')+(notReady.length>3?' and others':'')+' to ready up.' : (others.length ? 'Everyone is ready.' : 'Send the code to your friends, or start solo.')) : (L0.phase==='game' ? 'Session in progress, joining...' : 'Waiting for the host to start.');
 }
 $('lbMode').addEventListener('click', function(e){ var b = e.target.closest('[data-m]'); if (b && N.isHost) N.hostSet({ mode:b.dataset.m }); });
@@ -813,6 +881,7 @@ N.on('start', function(msg){
 });
 N.on('end', function(){ clearGame(); mapsBuilt = false; show('lobby'); renderLobby(); });
 N.on('closed', function(reason){ clearGame(); clearHash(); openOnline(); $('onErr').textContent = reason; });
+N.on('ev', function(ev){ KD.Combat.onEvent(ev); });
 N.on('status', function(s){ if (cur==='lobby') $('lbErr').textContent = s; });
 function mpRows(){
   var rows = [];
@@ -828,7 +897,7 @@ function mpTick(dt){
   game.sendT -= dt;
   if (game.sendT <= 0){
     game.sendT = 0.033;
-    var fl = (game.me.sliding?1:0) | (c.backfire>0?4:0) | (c.nosOn?16:0) | (game.braking?32:0) | (game.lightsOn?64:0);
+    var fl = (game.me.sliding?1:0) | (c.backfire>0?4:0) | (c.nosOn?16:0) | (game.braking?32:0) | (game.lightsOn?64:0) | ((game.me.hy||0) > 0.05 ? 128 : 0) | KD.Combat.flags();
     var r2 = function(x){ return Math.round(x*100)/100; };
     N.sendState([r2(c.x), r2(c.y), r2(c.z), Math.round(c.h*1000)/1000, r2(c.wvx), r2(c.wvz), Math.round(c.delta*100)/100, Math.round(c.beta*57.3), fl, Math.round(c.rpm),
       Math.round(game.drift.total), Math.round(playerProgress()), Math.round(game.race ? game.race.fin||0 : 0)]);
@@ -842,8 +911,9 @@ function mpTick(dt){
     var key = JSON.stringify(p.cfg)+'|'+p.name, e = game.rem[id];
     if (!e || e.key !== key){ removeEntity(e); e = game.rem[id] = makeCarEntity(N.cleanCfg(p.cfg), false); e.key = key; e.model.root.add(nameSprite(p.name, '#38e1ff')); }
     var sp = Math.hypot(s.vx, s.vz); e.wf += sp/0.31*dt;
+    if ((s.f & 128) && !e.hopPrev && !((e.hy||0) > 0.05)) e.hv = 4.2; e.hopPrev = !!(s.f & 128);
     updateCarVisual(e, { x:s.x, y:s.y, z:s.z, h:s.h, delta:s.st, wf:e.wf, vx:s.vx, vz:s.vz, backfire:(s.f&4)?1:0, nos:(s.f&16), brake:(s.f&32), lights:(s.f&64), isBot:true }, dt, { slide:(s.f&1) ? Math.min(1, Math.abs(s.b)/40 + 0.3) : 0 });
-    e.state = s;
+    e.state = s; KD.Combat.remoteVisual(e, s);
     var hit = c.bump(s.x, s.z, s.vx, s.vz, 2.3); if (hit > 4) A.burst(300, 0.25, 0.5);
   });
   Object.keys(game.rem).forEach(function(k){ if (!seen[k]){ removeEntity(game.rem[k]); delete game.rem[k]; } });
@@ -870,6 +940,8 @@ function updateGame(dt){
     if (r.t >= 0){ r.phase = 'go'; setText('count', 'GO'); A.beep(880, 0.35); setTimeout(function(){ if (game && game.race===r) setText('count',''); }, 700); }
   } else if (r){ r.t += dt; }
   if (r && r.phase==='done') inp = { steer:inp.steer*0.3, throttle:0, brake:0.3, hand:0, nos:0 };
+  if (KD.Combat.active) inp = KD.Combat.update(dt, inp);
+  hydroInput(g.me, inp, dt);
   g.braking = inp.brake > 0 && c.u > 1;
   g.acc += dt; var steps = 0, imp = 0;
   while (g.acc >= STEP && steps < 12){
@@ -879,14 +951,18 @@ function updateGame(dt){
   }
   c.impact = imp;
   if (c.impact > 2.5) A.burst(180 + c.impact*20, 0.3, Math.min(0.8, c.impact*0.08));
-  if (c.backfire > 0.1 && Math.random() < 0.3 && A.engineOf(c.cfg)!=='ev') A.burst(900, 0.08, 0.25 + (c.cfg.exSound||0)*0.1, 'bandpass');
+  var isEv = A.engineOf(c.cfg)==='ev';
+  if (c.liftPop){ if (!isEv) A.crackle(c.liftPop*(0.7 + 0.25*(c.cfg.exSound||0))); c.liftPop = 0; }
+  if (c.shifted){ c.shifted = false; if (!isEv) A.fx(9, 0.45, 1); }
+  if (c.backfire > 0.1 && !A.fxBuf && Math.random() < 0.3 && !isEv) A.burst(900, 0.08, 0.25 + (c.cfg.exSound||0)*0.1, 'bandpass');
   if (c.blowoff){ c.blowoff = false; if (A.engineOf(c.cfg)!=='ev') A.burst(3500, 0.35, 0.18, 'highpass'); }
   if (cur==='game') A.nos(c.nosOn);
   if (g.bots.length){
     var pm = (playerProgress() - trk.N)*trk.ds;
     g.bots.forEach(function(b){
+      if (b.wreckT > 0) return;
       if (!frozen){ b.step(dt, pm, true);
-        var totalM = r.laps*trk.len; if (!b.finishT && b.prog >= totalM){ b.finishT = r.t*1000; b.done = true; } }
+        if (r){ var totalM = r.laps*trk.len; if (!b.finishT && b.prog >= totalM){ b.finishT = r.t*1000; b.done = true; } } }
       var hit = c.bump(b.x, b.z, b.wvx, b.wvz, 2.3); if (hit > 0.5){ b.speed *= 0.985; if (hit > 4) A.burst(300, 0.25, 0.5); }
       updateCarVisual(b.ent, { x:b.x, y:b.y, z:b.z, h:b.h, delta:-b.drift*0.9, wf:b.wf, vx:b.wvx, vz:b.wvz, lights:g.lightsOn, isBot:true }, dt, { slide: Math.abs(b.drift) > 0.22 ? Math.min(1, Math.abs(b.drift)) : 0 });
     });
