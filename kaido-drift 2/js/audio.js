@@ -17,15 +17,28 @@ A.init = function(){
   A.engine = A.makeEngine('i4'); A.other = A.makeEngine('i4');
   // tyre squeal: two narrow resonances fed by noise, low-passed so it squeals instead of hissing
   var src = c.createBufferSource(); src.buffer = noise(c); src.loop = true;
-  var b1 = c.createBiquadFilter(); b1.type='bandpass'; b1.frequency.value=820; b1.Q.value=9;
-  var b2 = c.createBiquadFilter(); b2.type='bandpass'; b2.frequency.value=1250; b2.Q.value=11;
-  var tl = c.createBiquadFilter(); tl.type='lowpass'; tl.frequency.value=2200;
+  var b1 = c.createBiquadFilter(); b1.type='bandpass'; b1.frequency.value=820; b1.Q.value=5;
+  var b2 = c.createBiquadFilter(); b2.type='bandpass'; b2.frequency.value=1250; b2.Q.value=6;
+  var tl = c.createBiquadFilter(); tl.type='lowpass'; tl.frequency.value=1800;
   A.tireGain = c.createGain(); A.tireGain.gain.value = 0;
   src.connect(b1); src.connect(b2); b1.connect(tl); b2.connect(tl); tl.connect(A.tireGain); A.tireGain.connect(A.comp); src.start(); A.tireB1 = b1; A.tireB2 = b2;
   // road / wind rumble: low and soft
   var ws = c.createBufferSource(); ws.buffer = noise(c); ws.loop = true; var lp = c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=260;
   A.windGain = c.createGain(); A.windGain.gain.value=0; ws.connect(lp); lp.connect(A.windGain); A.windGain.connect(A.comp); ws.start();
   A.on = true;
+  // switch to the cylinder-firing engine voice as soon as the worklet loads (older browsers keep the simple voice)
+  A.ready = (c.audioWorklet ? c.audioWorklet.addModule(A.workletUrl || 'js/engworklet.js') : Promise.reject(new Error('no worklet'))).then(function(){
+    var e1 = A.makeWorkletEngine(A.engine.type || 'i4'), e2 = A.makeWorkletEngine(A.other.type || 'i4');
+    [A.engine, A.other].forEach(function(o){ try { o.out.gain.cancelScheduledValues(0); o.out.gain.value = 0; o.out.disconnect(); o.twg.disconnect(); [o.on,o.off,o.ns,o.pulse,o.tw].forEach(function(x){ try{ x.stop(); }catch(err){} }); } catch(err){} });
+    A.engine = e1; A.other = e2; A.wk = true;
+  }).catch(function(){ A.wk = false; });
+};
+A.makeWorkletEngine = function(type){
+  var c = A.ctx, node = new AudioWorkletNode(c, 'kd-engine', { numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[1], processorOptions:{ type:type } });
+  var out = c.createGain(); out.gain.value = 0; node.connect(out); out.connect(A.comp);
+  var tw = c.createOscillator(); tw.type='sine'; var twg = c.createGain(); twg.gain.value=0; tw.connect(twg); twg.connect(A.comp); tw.start();
+  var eng = { wk:true, node:node, out:out, tw:tw, twg:twg, type:null, rpmP:node.parameters.get('rpm'), loadP:node.parameters.get('load'), toneP:node.parameters.get('tone'), kindP:node.parameters.get('kind') };
+  A.setEngineType(eng, type); return eng;
 };
 // Engine voice: one periodic wave per engine layout, built from engine orders (harmonics of half the crank
 // speed). Firing orders are strong, the rest are weak, which gives each layout its character.
@@ -37,6 +50,10 @@ var ENG = {
   rotary:{ cyl:4, w:function(n){ return n%4===0 ? 1 : n%2===0 ? 0.55 : 0.22; }, roll:0.45, res:260, bright:1.4 }
 };
 A.engineFor = function(carId){ var d = KD.carDef(carId); return d.engine || 'i4'; };
+// engine sound for a build: the swap from the garage, or the car's own engine
+A.engineOf = function(cfg){ if (!cfg) return 'i4'; var sw = KD.ENGSND && KD.ENGSND[cfg.engineSnd|0]; return (sw && sw[1]) || A.engineFor(cfg.car); };
+var KINDS = ['i4','i3','i6','v2','v4','v6','v8','v10','v12','v16','rotary','ev']; // same order as in engworklet.js
+var SIMPLE = { v2:'i3', v4:'i4', v8:'v6', v10:'i6', v12:'i6', v16:'i6', ev:'i4' }; // closest simple voice when the worklet is missing
 function makeWave(c, type, rich){
   var e = ENG[type] || ENG.i4, N = 64, re = new Float32Array(N+1), im = new Float32Array(N+1), seed = 7;
   for (var n=1;n<=N;n++){
@@ -67,11 +84,19 @@ A.makeEngine = function(type){
 };
 A.setEngineType = function(eng, type){
   if (eng.type === type) return; eng.type = type; var c = A.ctx;
+  if (eng.wk){ var ki = KINDS.indexOf(type); eng.kindP.setValueAtTime(ki < 0 ? 0 : ki, c.currentTime); return; }
+  type = ENG[type] ? type : (SIMPLE[type] || 'i4');
   eng.on.setPeriodicWave(makeWave(c, type, true)); eng.off.setPeriodicWave(makeWave(c, type, false));
   eng.res.frequency.value = (ENG[type]||ENG.i4).res;
 };
 function driveEngine(e, type, rpm, thr, ex, vol, t){
-  var E = ENG[type] || ENG.i4, fb = rpm/120; // half-crank rate: engine orders are harmonics of this
+  if (e.wk){
+    var ld = Math.min(1, thr);
+    e.rpmP.setTargetAtTime(rpm, t, 0.02); e.loadP.setTargetAtTime(ld, t, 0.04); e.toneP.setTargetAtTime(ex, t, 0.2);
+    e.out.gain.setTargetAtTime(vol*(type==='ev' ? 1.1 : 0.62 + 0.2*ld), t, 0.05);
+    return;
+  }
+  var E = ENG[type] || ENG[SIMPLE[type]] || ENG.i4, fb = rpm/120; // half-crank rate: engine orders are harmonics of this
   e.on.frequency.setTargetAtTime(fb, t, 0.025); e.off.frequency.setTargetAtTime(fb, t, 0.025);
   e.pulse.frequency.setTargetAtTime(fb*E.cyl, t, 0.025);
   var load = Math.min(1, thr);
@@ -84,19 +109,19 @@ function driveEngine(e, type, rpm, thr, ex, vol, t){
 }
 A.update = function(car, cfg, dt, slip, speed, others){
   if (!A.on) return;
-  var c = A.ctx, t = c.currentTime, e = A.engine, type = A.engineFor(cfg.car);
+  var c = A.ctx, t = c.currentTime, e = A.engine, type = A.engineOf(cfg);
   A.setEngineType(e, type);
   var thr = car.prevThrottle, ex = cfg.exSound==null?1:cfg.exSound;
   driveEngine(e, type, car.rpm, Math.max(thr, car.nosOn ? 1 : 0), ex, 0.32, t);
   e.tw.frequency.setTargetAtTime(2200 + car.rpm*0.45, t, 0.05);
-  e.twg.gain.setTargetAtTime((cfg.turbo||0)*thr*Math.max(0,car.rpm-3200)/5000*0.006, t, 0.08);
+  e.twg.gain.setTargetAtTime(type==='ev' ? 0 : (cfg.turbo||0)*thr*Math.max(0,car.rpm-3200)/5000*0.006, t, 0.08);
   var sq = Math.min(1, slip);
-  A.tireGain.gain.setTargetAtTime(Math.min(0.22, Math.pow(sq, 1.4)*0.28), t, 0.05);
+  A.tireGain.gain.setTargetAtTime(Math.min(0.12, Math.pow(sq, 1.6)*0.15), t, 0.08);
   A.tireB1.frequency.setTargetAtTime(720 + Math.min(260, speed*4) + Math.sin(t*7)*25, t, 0.08);
   A.tireB2.frequency.setTargetAtTime(1150 + Math.min(300, speed*5) + Math.sin(t*5.3)*35, t, 0.08);
   A.windGain.gain.setTargetAtTime(Math.min(0.12, speed*speed*0.00004), t, 0.2);
   var o = A.other;
-  if (others && others.d < 80){ A.setEngineType(o, others.type || 'i4'); driveEngine(o, others.type || 'i4', others.rpm, 0.6, 1, 0.22*(1-others.d/80), t); }
+  if (others && others.d < 80){ A.setEngineType(o, others.type || 'i4'); driveEngine(o, others.type || 'i4', others.rpm, 0.6, 1, 0.2*(1-others.d/80), t); }
   else o.out.gain.setTargetAtTime(0, t, 0.2);
 };
 A.silence = function(){ if (!A.on) return; var t=A.ctx.currentTime; A.engine.out.gain.setTargetAtTime(0,t,0.05); A.other.out.gain.setTargetAtTime(0,t,0.05); A.engine.twg.gain.setTargetAtTime(0,t,0.05); A.tireGain.gain.setTargetAtTime(0,t,0.05); A.windGain.gain.setTargetAtTime(0,t,0.05); };
@@ -133,9 +158,9 @@ A.ui = function(kind, val){
   else if (kind==='rev') { A.revBlip(val); }
 };
 A.revBlip = function(carId){
-  if (!A.on) return; var e = A.engine, t = A.ctx.currentTime, type = A.engineFor(carId || 'kitsune'); A.setEngineType(e, type);
+  if (!A.on) return; var e = A.engine, t = A.ctx.currentTime, type = typeof carId==='object' ? A.engineOf(carId) : A.engineFor(carId || 'kitsune'); A.setEngineType(e, type);
   var steps = 40; A._blip = true;
-  for (var i=0;i<=steps;i++){ (function(i){ setTimeout(function(){ var k = i/steps, rpm = k < 0.3 ? 900 + k/0.3*6200 : 7100 - (k-0.3)/0.7*6200; driveEngine(e, type, rpm, k < 0.3 ? 1 : 0, 1, 0.34, A.ctx.currentTime); if (i===steps){ e.out.gain.setTargetAtTime(0, A.ctx.currentTime, 0.15); A._blip = false; } }, i*28); })(i); }
+  for (var i=0;i<=steps;i++){ (function(i){ setTimeout(function(){ var k = i/steps, rpm = k < 0.3 ? 900 + k/0.3*6200 : 7100 - (k-0.3)/0.7*6200; driveEngine(e, type, rpm, k < 0.3 ? 1 : 0, (typeof carId==='object' && carId.exSound!=null) ? carId.exSound : 1, 0.34, A.ctx.currentTime); if (i===steps){ e.out.gain.setTargetAtTime(0, A.ctx.currentTime, 0.15); A._blip = false; } }, i*28); })(i); }
 };
 A.nos = function(on){
   if (!A.on) return; var c = A.ctx, t = c.currentTime;
