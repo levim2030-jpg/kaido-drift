@@ -271,6 +271,7 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 .toast{position:absolute;left:50%;top:26vh;transform:translateX(-50%);font-family:"Dela Gothic One";font-size:clamp(22px,3.4vw,34px);text-align:center;white-space:nowrap;text-shadow:0 2px 14px rgba(0,0,0,.7);transition:opacity .3s, transform .3s}
 .toast.hide{opacity:0;transform:translate(-50%,-12px)}
 .score{position:absolute;left:clamp(14px,3vw,30px);bottom:clamp(14px,3vh,30px)}
+.hydhint{position:absolute;left:clamp(14px,3vw,30px);bottom:calc(clamp(14px,3vh,30px) + 74px);display:none;align-items:center;gap:8px;font:600 13px 'Chakra Petch',Arial,sans-serif;color:#e8eaf0;background:rgba(7,8,12,.55);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 10px}.hydhint.on{display:flex}.hydhint b{display:inline-block;min-width:20px;text-align:center;border:1px solid rgba(255,255,255,.5);border-radius:4px;padding:0 5px;color:#ffc83d}
 .score .t{font-size:13px;color:var(--dim)}
 .score .n{font-family:"Dela Gothic One";font-size:30px;line-height:1.1}
 .tl{position:absolute;left:clamp(14px,3vw,30px);top:clamp(14px,3vh,26px);display:grid;gap:4px}
@@ -314,6 +315,7 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
   <div class="nosbar"><span>NOS</span><i><b id="nosFill"></b></i><em id="nosKey">Shift</em></div>
   <div class="speedo"><span class="v" id="spd">0</span><span class="g" id="gear">1</span><div class="u" id="spdU">km/h</div><div class="rpm"><i id="rpmBar"></i></div></div>
   <div class="tip" id="tip"></div>
+  <div class="hydhint" id="hydHint"><b>J</b> Bounce</div>
   <div class="count" id="count"></div>
 </div>
 
@@ -376,6 +378,7 @@ body.touch .speedo{bottom:190px}body.touch .nosbar{bottom:310px}body.touch .scor
 <script src="js/audio.js"></script>
 <script src="js/net.js"></script>
 <script src="js/combat.js"></script>
+<script src="js/clip.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
