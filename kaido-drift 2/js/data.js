@@ -100,6 +100,9 @@ KD.CARS = [
 KD.CARS.forEach(function(c){ c.cat = c.cat || 'JDM'; });
 KD.CATS = ['JDM','Muscle','Euro','Luxury','Super','Lowrider','Off-road','Weaponized','Secret'];
 KD.secretOn = function(){ try { return localStorage.getItem('kd_secret') === '1'; } catch(e){ return false; } };
+// the other secrets: 'moon' (moon gravity in free drift) and 'gold' (24K Gold paint)
+KD.hasSecret = function(k){ try { return localStorage.getItem('kd_sec_'+k) === '1'; } catch(e){ return false; } };
+KD.grav = 1;   // gravity scale; moon gravity sets it lower in free drift
 KD.isWeap = function(id){ return !!KD.carDef(id).weap; };
 KD.carDef = function(id){ return KD.CARS.find(function(c){ return c.id===id; }) || KD.CARS[0]; };
 
@@ -120,6 +123,7 @@ KD.FINISHES = [
   {id:'satin', name:'Satin', metal:0.3, rough:0.5, cc:0.3},
   {id:'chrome', name:'Chrome', metal:1.0, rough:0.05, cc:1},
   {id:'candy', name:'Candy', metal:0.85, rough:0.12, cc:1, candy:true},
+  {id:'gold', name:'24K Gold', metal:0.72, rough:0.2, cc:1, gold:true, secret:'gold'},
 ];
 KD.RIMS = ['Five Spoke','Mesh','Deep Dish','Turbofan','Six Spoke','Steelie','Y-Spoke','Ten Spoke','Seven Spoke'];
 KD.RIMCOLORS = ['#c9ccd0','#e8e8e8','#ffffff','#9aa0a8','#6b7078','#3a3d44','#1b1b1b','#0b0b0b','#d4af37','#f2c94c','#b87333','#8a5a2b','#e3c08a',
