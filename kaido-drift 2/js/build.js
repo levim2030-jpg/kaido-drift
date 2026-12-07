@@ -928,7 +928,7 @@ KD.buildCar = function(cfg, opts){
   var blob = new T.Mesh(new T.PlaneGeometry(W*1.25, len*1.08), new T.MeshBasicMaterial({map:KD.tex.glow, color:0x000000, transparent:true, opacity:0.6, depthWrite:false}));
   blob.rotation.x = -Math.PI/2; blob.position.y = 0.02; root.add(blob);
 
-  var api = { root:root, body:body, bodyY:bodyY, guns:guns, wheels:wheels, r:wr, def:def, flames:flames, nos:nos, glow:glow, cfg:cfg, lightMat:lightMat, tailMat:tailMat,
+  var api = { root:root, body:body, bodyY:bodyY, guns:guns, paints:[paint, paintAO, bodyPaint, accent], wheels:wheels, r:wr, def:def, flames:flames, nos:nos, glow:glow, cfg:cfg, lightMat:lightMat, tailMat:tailMat,
     lightsOn:false,
     setLights:function(on){ api.lightsOn = on; lightMat.emissiveIntensity = on ? 2.4 : 0.25; hlGlow.forEach(function(g2){ g2.visible = on && (b.lights!=='popup' || hlState.k > 0.6); }); tlGlow.forEach(function(g2){ g2.visible = on || api.braking; }); },
     setBrake:function(on){ api.braking = on; tailMat.emissiveIntensity = on ? 2.6 : (api.lightsOn ? 1.2 : 0.7); tlGlow.forEach(function(g2){ g2.visible = on || api.lightsOn; g2.material.opacity = on ? 1 : 0.55; g2.scale.set(on?0.75:0.5, on?0.45:0.3, 1); }); },
