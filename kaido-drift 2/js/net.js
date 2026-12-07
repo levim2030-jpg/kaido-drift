@@ -90,8 +90,24 @@ function hostData(id, label, d){
     if (N.lobby.phase==='game' && N.startMsg){ try { conn.send(Object.assign({}, N.startMsg, { late:true })); } catch(e){} }
   } else if (d.t==='upd'){
     var p = findP(id); if (!p) return; applyUpd(p, d); pushLobby();
+  } else if (d.t==='ev'){
+    var ev = cleanEv(d); if (!ev || !findP(id)) return; ev.from = id;
+    broadcast(ev, id); emit('ev', ev);
   }
 }
+// combat events: only small, known fields go through
+function cleanEv(d){
+  var k = d.k; if (['mis','mine','hit','wreck'].indexOf(k) < 0) return null;
+  var o = { t:'ev', k:k };
+  ['x','y','z','h','d','kx','kz'].forEach(function(f){ var v = num(d[f], null); if (v !== null) o[f] = Math.max(-1e5, Math.min(1e5, v)); });
+  if (typeof d.to === 'string') o.to = d.to.slice(0, 64); if (typeof d.by === 'string') o.by = d.by.slice(0, 64);
+  return o;
+}
+N.event = function(ev){
+  if (!N.lobby) return; var o = cleanEv(ev); if (!o) return;
+  if (N.isHost){ o.from = 'host'; broadcast(o); }
+  else if (N.ctl && N.ctl.open){ try { N.ctl.send(o); } catch(e){} }
+};
 function applyUpd(p, d){
   if (typeof d.name === 'string') p.name = N.cleanName(d.name);
   if (d.cfg) p.cfg = N.cleanCfg(d.cfg);
@@ -152,6 +168,7 @@ N.join = function(code, name, cfg){
         if (d.t==='lobby'){ N.lobby = d.lobby; emit('lobby', N.lobby); }
         else if (d.t==='start'){ N.startMsg = d; emit('start', d); }
         else if (d.t==='end'){ emit('end', d); }
+        else if (d.t==='ev'){ var ev = cleanEv(d); if (ev){ ev.from = typeof d.from==='string' ? d.from.slice(0,64) : ''; emit('ev', ev); } }
       });
       ctl.on('close', function(){ if (N.peer===peer){ emit('closed', 'The host left the lobby.'); N.leave(true); } });
       st.on('data', function(d){
@@ -171,7 +188,7 @@ N.setMe = function(patch){
 N.hostSet = function(patch){
   if (!N.isHost) return;
   if (patch.track && KD.TRACKS.some(function(t){ return t.id===patch.track; })) N.lobby.track = patch.track;
-  if (patch.mode==='free' || patch.mode==='race') N.lobby.mode = patch.mode;
+  if (patch.mode==='free' || patch.mode==='race' || patch.mode==='combat') N.lobby.mode = patch.mode;
   if (patch.laps) N.lobby.laps = Math.max(1, Math.min(5, patch.laps|0));
   if (patch.phase) N.lobby.phase = patch.phase;
   if (patch.unready) N.lobby.players.forEach(function(p){ p.ready = false; });
