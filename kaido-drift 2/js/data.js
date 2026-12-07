@@ -58,8 +58,8 @@ KD.CARS = [
     mass:1620, power:500000, wf:0.50, len:4.66, W:1.97, L:2.72, fo:0.95, r:0.35, tw:0.26, mu:1.12, lock:52, color:'#c8102e', color2:'#111111',
     b:{style:'fastback', tail:0.96, deck:1.0, belt:0.93, hood:0.82, nose:0.60, roof:1.28, c0:0.11, rr:0.27, rf:0.48, c1:0.62, lights:'slim', tails:'round', cp:0.06} },
   // ---------- Luxury ----------
-  { id:'monarch', cat:'Luxury', engine:'v12', name:'Monarch S62', tag:'two-tone luxury limousine', diff:'Easy', desc:'Long, heavy, silky V12 limo on air suspension. Press J to bounce it, with a soundtrack.',
-    mass:2350, power:450000, wf:0.53, len:5.46, W:2.03, L:3.40, fo:0.95, r:0.37, tw:0.25, mu:1.06, lock:46, color:'#141418', color2:'#b9bec6', color3:'#e2e2e2', livery:3, hydro:true, song:true,
+  { id:'monarch', cat:'Luxury', engine:'v12', name:'Monarch S62', tag:'two-tone luxury limousine', diff:'Easy', desc:'Long, heavy, silky V12 limo on air suspension. Press J for a classy little bounce, with a soundtrack.',
+    mass:2350, power:450000, wf:0.53, len:5.46, W:2.03, L:3.40, fo:0.95, r:0.37, tw:0.25, mu:1.06, lock:46, color:'#141418', color2:'#b9bec6', color3:'#e2e2e2', livery:3, hydro:'soft', song:true,
     b:{style:'sedan', tail:1.02, deck:1.05, belt:1.0, hood:0.96, nose:0.84, roof:1.50, c0:0.20, rr:0.32, rf:0.62, c1:0.74, lights:'projector', tails:'bar', cp:0.03, bp:true, grille:'lux'} },
   // ---------- Super ----------
   { id:'fulmine', cat:'Super', engine:'v10', name:'Fulmine V10', tag:'mid-engine supercar', diff:'Hard', desc:'Low, wide and loud. Huge grip until it lets go, then hang on.',
@@ -72,7 +72,7 @@ KD.CARS = [
     mass:1950, power:650000, wf:0.45, len:4.55, W:2.0, L:2.71, fo:1.0, r:0.36, tw:0.28, mu:1.2, lock:50, color:'#1a1f3a', color2:'#c9a227',
     b:{style:'fastback', tail:0.98, deck:1.02, belt:0.90, hood:0.78, nose:0.55, roof:1.21, c0:0.22, rr:0.38, rf:0.60, c1:0.72, lights:'projector', tails:'quad', cp:0.07} },
   // ---------- Lowrider ----------
-  { id:'cruiser', cat:'Lowrider', engine:'v8', name:'Cruiser 64', tag:'lowrider with hydraulics', diff:'Easy', desc:'Big, soft and slow. Press J to hit the hydraulics and bounce.',
+  { id:'cruiser', cat:'Lowrider', engine:'v8', name:'Cruiser 64', tag:'lowrider with hydraulics', diff:'Easy', desc:'Big, soft and slow. Press J to hop, keep tapping (or hold J) to pump it until it stands up.',
     mass:1750, power:180000, wf:0.55, len:5.35, W:1.98, L:3.02, fo:1.05, r:0.31, tw:0.2, mu:1.0, lock:48, color:'#6a1b9a', color2:'#f2f2f2', hydro:true,
     b:{style:'sedan', tail:0.95, deck:0.98, belt:0.92, hood:0.90, nose:0.78, roof:1.38, c0:0.25, rr:0.34, rf:0.60, c1:0.70, lights:'round', tails:'round', cp:0.02, bp:true} },
   // ---------- Off-road ----------
