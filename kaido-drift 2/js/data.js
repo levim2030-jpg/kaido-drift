@@ -37,7 +37,61 @@ KD.CARS = [
   { id:'tengu', engine:'v6', name:'Tengu GT', tag:'modern super GT', diff:'Hard', desc:'Monster twin-turbo power and modern bulk. Fast, but it fights back.',
     mass:1740, power:420000, wf:0.55, len:4.71, W:1.895, L:2.78, fo:0.98, r:0.35, tw:0.255, mu:1.12, lock:52, color:'#7a7f86', color2:'#101010',
     b:{style:'fastback', tail:1.02, deck:1.05, belt:0.99, hood:0.88, nose:0.68, roof:1.37, c0:0.16, rr:0.30, rf:0.55, c1:0.70, lights:'big', tails:'quad', cp:0.06} },
+  // ---------- Muscle ----------
+  { id:'stallion', cat:'Muscle', engine:'v8', name:'Stallion 68', tag:'classic V8 fastback', diff:'Medium', desc:'Long hood, big V8, lazy steering. Smokes the rears on command.',
+    mass:1520, power:250000, wf:0.56, len:4.72, W:1.83, L:2.74, fo:1.0, r:0.33, tw:0.24, mu:1.0, lock:50, color:'#1d5a3a', color2:'#f2f2f2',
+    b:{style:'fastback', tail:0.95, deck:0.97, belt:0.92, hood:0.88, nose:0.74, roof:1.31, c0:0.13, rr:0.30, rf:0.50, c1:0.62, lights:'round', tails:'bar', cp:0.03} },
+  { id:'brute', cat:'Muscle', engine:'v8', name:'Brute SS', tag:'70s big-block coupe', diff:'Hard', desc:'Huge torque, heavy nose, no manners. Respect the throttle.',
+    mass:1680, power:330000, wf:0.57, len:5.05, W:1.92, L:2.92, fo:1.05, r:0.34, tw:0.25, mu:1.02, lock:50, color:'#e05a10', color2:'#111111',
+    b:{style:'coupe', tail:0.98, deck:1.0, belt:0.95, hood:0.92, nose:0.80, roof:1.33, c0:0.25, rr:0.33, rf:0.55, c1:0.64, lights:'round', tails:'bar', cp:0.03} },
+  { id:'thunder', cat:'Muscle', engine:'v8', name:'Thunder 392', tag:'modern supercharged muscle', diff:'Hard', desc:'Supercharged V8, wide body, endless smoke. Heavy but furious.',
+    mass:1820, power:470000, wf:0.56, len:5.02, W:1.92, L:2.95, fo:1.0, r:0.35, tw:0.26, mu:1.08, lock:52, color:'#2b2b30', color2:'#d8263a',
+    b:{style:'coupe', tail:1.03, deck:1.06, belt:1.0, hood:0.95, nose:0.78, roof:1.41, c0:0.22, rr:0.31, rf:0.55, c1:0.67, lights:'projector', tails:'bar', cp:0.04} },
+  // ---------- Euro ----------
+  { id:'falke', cat:'Euro', engine:'i6', name:'Falke M', tag:'German straight-six coupe', diff:'Easy', desc:'Perfect balance, smooth six. The most predictable slide in the game.',
+    mass:1480, power:250000, wf:0.51, len:4.48, W:1.80, L:2.70, fo:0.85, r:0.33, tw:0.245, mu:1.08, lock:55, color:'#2a63c9', color2:'#111111',
+    b:{style:'coupe', tail:0.99, deck:1.02, belt:0.96, hood:0.86, nose:0.68, roof:1.37, c0:0.22, rr:0.32, rf:0.58, c1:0.72, lights:'projector', tails:'rect', cp:0.05} },
+  { id:'bergmann', cat:'Euro', engine:'v8', name:'Bergmann GT', tag:'German V8 grand tourer', diff:'Medium', desc:'Twin-turbo V8 and a long wheelbase. Fast, stable, a little heavy.',
+    mass:1690, power:390000, wf:0.53, len:4.75, W:1.90, L:2.85, fo:0.92, r:0.35, tw:0.26, mu:1.1, lock:52, color:'#9aa2ab', color2:'#111111',
+    b:{style:'fastback', tail:1.0, deck:1.03, belt:0.98, hood:0.87, nose:0.66, roof:1.36, c0:0.12, rr:0.31, rf:0.56, c1:0.71, lights:'projector', tails:'bar', cp:0.05} },
+  { id:'corsa', cat:'Euro', engine:'v12', name:'Corsa 12', tag:'Italian V12 GT', diff:'Hard', desc:'Front V12 screaming to 8000. Gorgeous, fast and very twitchy.',
+    mass:1620, power:500000, wf:0.50, len:4.66, W:1.97, L:2.72, fo:0.95, r:0.35, tw:0.26, mu:1.12, lock:52, color:'#c8102e', color2:'#111111',
+    b:{style:'fastback', tail:0.96, deck:1.0, belt:0.93, hood:0.82, nose:0.60, roof:1.28, c0:0.11, rr:0.27, rf:0.48, c1:0.62, lights:'slim', tails:'round', cp:0.06} },
+  // ---------- Super ----------
+  { id:'fulmine', cat:'Super', engine:'v10', name:'Fulmine V10', tag:'mid-engine supercar', diff:'Hard', desc:'Low, wide and loud. Huge grip until it lets go, then hang on.',
+    mass:1450, power:470000, wf:0.43, len:4.52, W:1.95, L:2.65, fo:1.0, r:0.34, tw:0.27, mu:1.18, lock:50, color:'#9be000', color2:'#111111',
+    b:{style:'fastback', tail:0.92, deck:0.96, belt:0.86, hood:0.74, nose:0.52, roof:1.16, c0:0.24, rr:0.40, rf:0.60, c1:0.72, lights:'slim', tails:'bar', cp:0.08} },
+  { id:'volt', cat:'Super', engine:'ev', name:'Volt X', tag:'electric hypercar', diff:'Medium', desc:'Instant torque, silent speed. Easy to slide, hard to catch.',
+    mass:1900, power:500000, wf:0.48, len:4.75, W:1.98, L:2.90, fo:0.95, r:0.35, tw:0.27, mu:1.14, lock:52, color:'#e8ecf2', color2:'#1fd1ff',
+    b:{style:'fastback', tail:0.97, deck:1.0, belt:0.90, hood:0.78, nose:0.58, roof:1.22, c0:0.16, rr:0.36, rf:0.62, c1:0.74, lights:'slim', tails:'bar', cp:0.06} },
+  { id:'spectre', cat:'Super', engine:'v16', name:'Spectre 16', tag:'V16 hypercar', diff:'Hard', desc:'Sixteen cylinders, absurd power. Only for the brave.',
+    mass:1950, power:650000, wf:0.45, len:4.55, W:2.0, L:2.71, fo:1.0, r:0.36, tw:0.28, mu:1.2, lock:50, color:'#1a1f3a', color2:'#c9a227',
+    b:{style:'fastback', tail:0.98, deck:1.02, belt:0.90, hood:0.78, nose:0.55, roof:1.21, c0:0.22, rr:0.38, rf:0.60, c1:0.72, lights:'projector', tails:'quad', cp:0.07} },
+  // ---------- Lowrider ----------
+  { id:'cruiser', cat:'Lowrider', engine:'v8', name:'Cruiser 64', tag:'lowrider with hydraulics', diff:'Easy', desc:'Big, soft and slow. Press J to hit the hydraulics and bounce.',
+    mass:1750, power:180000, wf:0.55, len:5.35, W:1.98, L:3.02, fo:1.05, r:0.31, tw:0.2, mu:1.0, lock:48, color:'#6a1b9a', color2:'#f2f2f2', hydro:true,
+    b:{style:'sedan', tail:0.95, deck:0.98, belt:0.92, hood:0.90, nose:0.78, roof:1.38, c0:0.25, rr:0.34, rf:0.60, c1:0.70, lights:'round', tails:'round', cp:0.02, bp:true} },
+  // ---------- Off-road ----------
+  { id:'ranger', cat:'Off-road', engine:'v8', name:'Ranger 4x4', tag:'lifted pickup', diff:'Medium', desc:'Tall, heavy and fun. Big tyres, big slides, big smiles.',
+    mass:2100, power:300000, wf:0.56, len:5.3, W:1.98, L:3.2, fo:0.95, r:0.43, tw:0.29, mu:0.98, lock:48, color:'#b33a2a', color2:'#1a1a1a',
+    b:{style:'truck', tail:1.15, deck:1.12, belt:1.22, hood:1.18, nose:1.0, roof:1.95, c0:0.38, rr:0.42, rf:0.62, c1:0.68, lights:'rect', tails:'rect', cp:0.03} },
+  { id:'trail', cat:'Off-road', engine:'v6', name:'Trail Boss', tag:'boxy off-road SUV', diff:'Easy', desc:'Short, tough and stable. A friendly beast.',
+    mass:1950, power:220000, wf:0.54, len:4.6, W:1.9, L:2.8, fo:0.8, r:0.41, tw:0.28, mu:1.0, lock:50, color:'#e2c35a', color2:'#1a1a1a',
+    b:{style:'hatch', tail:1.12, deck:1.16, belt:1.18, hood:1.12, nose:0.98, roof:1.9, c0:0.04, rr:0.08, rf:0.66, c1:0.72, lights:'round', tails:'rect', cp:0.03} },
+  // ---------- Weaponized (Combat mode only) ----------
+  { id:'bulwark', cat:'Weaponized', engine:'v8', name:'Bulwark', tag:'armored SUV, guns + missiles', diff:'Medium', desc:'Armored, heavy, roof guns and homing missiles. Combat mode only.',
+    mass:2600, power:380000, wf:0.55, len:4.95, W:2.02, L:2.95, fo:0.85, r:0.42, tw:0.29, mu:1.05, lock:50, color:'#2f3a2a', color2:'#111111', weap:{ hp:170, guns:true, missiles:true, mines:false },
+    b:{style:'hatch', tail:1.14, deck:1.18, belt:1.2, hood:1.1, nose:0.96, roof:1.88, c0:0.05, rr:0.1, rf:0.64, c1:0.71, lights:'rect', tails:'rect', cp:0.03} },
+  { id:'ravager', cat:'Weaponized', engine:'v8', name:'Ravager', tag:'armored muscle, guns + mines', diff:'Medium', desc:'Spiked muscle car with hood guns and proximity mines. Combat mode only.',
+    mass:1900, power:420000, wf:0.56, len:4.9, W:1.98, L:2.85, fo:1.0, r:0.36, tw:0.27, mu:1.06, lock:52, color:'#3a3a3a', color2:'#c8102e', weap:{ hp:140, guns:true, missiles:false, mines:true },
+    b:{style:'coupe', tail:1.0, deck:1.03, belt:0.98, hood:0.94, nose:0.80, roof:1.36, c0:0.24, rr:0.33, rf:0.54, c1:0.65, lights:'rect', tails:'bar', cp:0.03} },
+  { id:'viper', cat:'Weaponized', engine:'v10', name:'Viper Strike', tag:'light attack car, guns + missiles', diff:'Hard', desc:'Fast and fragile, nose guns and missiles. Combat mode only.',
+    mass:1500, power:430000, wf:0.47, len:4.5, W:1.95, L:2.65, fo:0.95, r:0.34, tw:0.27, mu:1.14, lock:52, color:'#d7d93a', color2:'#111111', weap:{ hp:110, guns:true, missiles:true, mines:false },
+    b:{style:'fastback', tail:0.93, deck:0.97, belt:0.87, hood:0.76, nose:0.54, roof:1.18, c0:0.22, rr:0.38, rf:0.60, c1:0.72, lights:'slim', tails:'bar', cp:0.07} },
 ];
+KD.CARS.forEach(function(c){ c.cat = c.cat || 'JDM'; });
+KD.CATS = ['JDM','Muscle','Euro','Super','Lowrider','Off-road','Weaponized'];
+KD.isWeap = function(id){ return !!KD.carDef(id).weap; };
 KD.carDef = function(id){ return KD.CARS.find(function(c){ return c.id===id; }) || KD.CARS[0]; };
 
 // handling profiles per difficulty
@@ -109,6 +163,15 @@ KD.TRACKS = [
   { id:'minato', name:'Minato Docks', kind:'Highway', time:'Night', desc:'Fast, wide sweepers through the container port.',
     width:20, theme:'docks',
     pts:[[0,0,0],[250,0,0],[352,82,0],[332,202,0],[200,232,0],[122,172,0],[30,222,0],[-100,232,0],[-200,150,0],[-182,40,0],[-100,-20,0]] },
+  { id:'neon', name:'Neon City', kind:'Street', time:'Night', desc:'Tight downtown street circuit under neon signs and towers.',
+    width:14, theme:'city',
+    pts:[[0,0,0],[150,0,0],[178,22,0],[178,112,0],[156,135,0],[70,135,0],[48,156,0],[48,222,0],[26,245,0],[-78,245,0],[-100,222,0],[-100,64,0],[-78,42,0],[-34,40,0],[-14,20,0]] },
+  { id:'canyon', name:'Red Canyon', kind:'Desert', time:'Day', desc:'Fast desert sweepers between red rock mesas.',
+    width:15, theme:'desert',
+    pts:[[0,0,0],[180,20,2],[300,120,5],[280,260,8],[150,320,6],[40,260,3],[-60,330,4],[-200,280,6],[-260,140,4],[-180,40,2],[-80,-30,1]] },
+  { id:'yuki', name:'Yuki Pass', kind:'Snow touge', time:'Dusk', desc:'Snowy mountain pass with tight switchbacks and big drops.',
+    width:12, theme:'snow',
+    pts:[[0,0,0],[90,30,3],[160,110,8],[120,190,13],[30,170,16],[-40,230,20],[-130,200,22],[-150,110,18],[-90,60,12],[-160,-10,8],[-110,-80,4],[-40,-60,1]] },
   { id:'lot', name:'Training Lot', kind:'Open lot', time:'Evening', desc:'Huge open lot with cone patterns. Learn to link drifts.',
     width:0, theme:'lot', lot:true, size:340 },
 ];
