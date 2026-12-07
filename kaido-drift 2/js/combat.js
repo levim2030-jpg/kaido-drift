@@ -2,7 +2,7 @@
 // Hits are decided by the shooter's game and sent to the victim, the same way GTA Online resolves them on the attacker's side.
 (function(){
 var T = THREE, C = KD.Combat = {};
-var GUN_RATE = 0.09, GUN_RANGE = 110, GUN_CONE = 0.11, GUN_DMG = 3.2;
+var GUN_RATE = 0.09, GUN_RANGE = 110, GUN_CONE = 0.4, GUN_DMG = 3.2;
 var MIS_SPEED = 72, MIS_LIFE = 3.2, MIS_DMG = 34, MIS_CD = 2.4;
 var MINE_DMG = 30, MINE_CD = 3.5, MINE_LIFE = 40;
 var KILLS_TO_WIN = 5, RESPAWN = 3;
@@ -23,8 +23,11 @@ C.start = function(game, ctx){
 };
 C.stop = function(){
   if (!C.active) return; C.active = false;
+  var ar = document.getElementById('aimRing'); if (ar) ar.remove();
+  if (C.g){ setWrecked(C.g.me, false); C.g.bots.forEach(function(b){ setWrecked(b.ent, false); }); Object.keys(C.g.rem).forEach(function(k){ setWrecked(C.g.rem[k], false); }); }
   if (C.group && C.ctx) { C.ctx.scene.remove(C.group); C.group.traverse(function(o){ if (o.geometry) o.geometry.dispose(); }); }
   var h = document.getElementById('combatHud'); if (h) h.remove();
+  trGeo = null;
 };
 
 function buildHud(){
@@ -32,12 +35,17 @@ function buildHud(){
   h = document.createElement('div'); h.id = 'combatHud';
   h.innerHTML = '<div class="cbar"><i id="cbHp"></i></div><div class="cinfo" id="cbInfo"></div><div class="cdead" id="cbDead"></div>';
   document.getElementById('hud').appendChild(h);
+  var ring = document.createElement('div'); ring.id = 'aimRing'; ring.innerHTML = '<i></i><b>LOCK</b>'; document.getElementById('hud').appendChild(ring);
   if (!document.getElementById('combatCss')){
     var st = document.createElement('style'); st.id = 'combatCss';
     st.textContent = '#combatHud{position:absolute;left:50%;top:clamp(14px,3vh,26px);transform:translateX(-50%);width:min(360px,60vw);text-align:center;pointer-events:none}'
       + '#combatHud .cbar{height:12px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden;border:1px solid rgba(255,255,255,.2)}'
       + '#combatHud .cbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff2d55,#ffb347);transition:width .15s}'
       + '#combatHud .cinfo{margin-top:6px;font-size:13px;color:var(--dim)}#combatHud .cinfo b{color:var(--paper)}'
+      + '#aimRing{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid rgba(255,255,255,.75);border-radius:50%;pointer-events:none;display:none;transition:border-color .1s,transform .08s;box-shadow:0 0 8px rgba(0,0,0,.5)}'
+      + '#aimRing i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.85)}'
+      + '#aimRing b{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font-size:10px;letter-spacing:.12em;color:#ff2d55;display:none}'
+      + '#aimRing.lock{border-color:#ff2d55;width:58px;height:58px;margin:-29px 0 0 -29px}#aimRing.lock i{background:#ff2d55}#aimRing.lock b{display:block}#aimRing.hit{transform:scale(1.25)}'
       + '#combatHud .cdead{margin-top:30vh;font-family:"Dela Gothic One";font-size:clamp(28px,5vw,48px);color:#ff2d55;text-shadow:0 4px 30px rgba(0,0,0,.7)}';
     document.head.appendChild(st);
   }
@@ -60,6 +68,27 @@ function targets(){
   return out;
 }
 function myId(){ return (KD.net && KD.net.me) || 'me'; }
+// best target inside the aim cone in front of the car (closest to the centre line, nearer is better)
+function pickTarget(x, z, h){
+  var best = null, bs = 1e9;
+  targets().forEach(function(t){ var dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz); if (d > GUN_RANGE || d < 1.5) return;
+    var ang = Math.atan2(dx, dz) - h; while (ang > Math.PI) ang -= 2*Math.PI; while (ang < -Math.PI) ang += 2*Math.PI;
+    if (Math.abs(ang) > GUN_CONE) return; var sc = Math.abs(ang)*40 + d; if (sc < bs){ bs = sc; best = t; } });
+  return best;
+}
+// aim circle: on the locked target, or 40 m ahead when nothing is in range
+var tmpV = new T.Vector3();
+function aimRing(){
+  var el = document.getElementById('aimRing'), cam = C.ctx.camera; if (!el || !cam) return;
+  var c = C.g.car, me = C.me;
+  if (me.dead > 0 || C.over || !me.weap.guns){ el.style.display = 'none'; return; }
+  var t = C.lock; if (t) tmpV.set(t.x, (t.y||0) + 0.9, t.z); else tmpV.set(c.x + Math.sin(c.h)*40, c.y + 0.9, c.z + Math.cos(c.h)*40);
+  tmpV.project(cam);
+  if (tmpV.z > 1 || tmpV.z < -1){ el.style.display = 'none'; return; }
+  el.style.display = 'block'; el.style.left = ((tmpV.x + 1)/2*window.innerWidth) + 'px'; el.style.top = ((1 - tmpV.y)/2*window.innerHeight) + 'px';
+  el.classList.toggle('lock', !!t);
+  if (C.hitT > 0){ C.hitT -= 1/60; el.classList.add('hit'); } else el.classList.remove('hit');
+}
 
 C.update = function(dt, inp){
   if (!C.active) return inp;
@@ -67,8 +96,9 @@ C.update = function(dt, inp){
   me.gunT -= dt; me.secT = Math.max(0, me.secT - dt);
   if (me.dead > 0){
     me.dead -= dt; inp = { steer:0, throttle:0, brake:1, hand:0, nos:0 };
-    if (me.dead <= 0){ me.hp = me.max; C.ctx.respawn(); g.me.model.root.visible = true; }
+    if (me.dead <= 0){ me.hp = me.max; setWrecked(g.me, false); C.ctx.respawn(); }
   } else if (!C.over){
+    C.lock = me.weap.guns ? pickTarget(c.x, c.z, c.h) : null;
     me.firing = !!inp.fire && me.weap.guns;
     if (me.firing && me.gunT <= 0){ me.gunT = GUN_RATE; fireGun(c.x, c.y, c.z, c.h, true, myId()); }
     if (inp.alt && me.secT <= 0){
@@ -78,7 +108,7 @@ C.update = function(dt, inp){
   }
   // bots fight back
   g.bots.forEach(function(b){
-    if (b.wreckT > 0){ b.wreckT -= dt; if (b.wreckT <= 0){ b.hp = b.max; b.ent.model.root.visible = true; } return; }
+    if (b.wreckT > 0){ b.wreckT -= dt; if (b.wreckT <= 0){ b.hp = b.max; setWrecked(b.ent, false); } return; }
     b.gunT -= dt; b.secT -= dt;
     if (me.dead > 0) return;
     var dx = c.x - b.x, dz = c.z - b.z, d = Math.hypot(dx, dz); if (d > 80) return;
@@ -86,32 +116,53 @@ C.update = function(dt, inp){
     if (Math.abs(ang) < 0.25 && d < 45 && b.gunT <= 0 && b.weap.guns){ b.gunT = GUN_RATE*2.2; fireGun(b.x, b.y, b.z, b.h, false, 'bot'); if (Math.random() < 0.55) damageMe(GUN_DMG, dx/d*0.4, dz/d*0.4, b.name, null); }
     if (Math.abs(ang) < 0.5 && b.secT <= 0){ b.secT = 4 + Math.random()*4; if (b.weap.missiles) launch(b.x, b.y, b.z, b.h, 'bot:' + b.name, false); else if (b.weap.mines){ drop(b.x - Math.sin(b.h)*3, b.y, b.z - Math.cos(b.h)*3, 'bot:' + b.name, false); } }
   });
-  stepProjectiles(dt); stepMines(dt); stepFx(dt);
-  hud();
+  stepProjectiles(dt); stepMines(dt); stepFx(dt); burn(dt);
+  hud(); aimRing();
   return inp;
 };
+// a wrecked car stays where it died: burnt black, on fire and smoking until it respawns
+function setWrecked(ent, on){
+  if (!ent || !ent.model || !!ent.wrecked === !!on) return;
+  ent.wrecked = !!on; var m = ent.model; m.root.visible = true;
+  (m.paints || []).forEach(function(p){ if (!p) return; if (on){ p.userData.c0 = p.color.getHex(); p.userData.e0 = p.emissive ? p.emissive.getHex() : 0; p.color.setHex(0x1a1512); if (p.emissive) p.emissive.setHex(0x000000); } else if (p.userData.c0 != null){ p.color.setHex(p.userData.c0); if (p.emissive) p.emissive.setHex(p.userData.e0); } });
+  if (on){
+    var fire = new T.Group(), cols = [0xff6a1a, 0xffb23a, 0xff3a10];
+    for (var i = 0; i < 5; i++){ var sp = new T.Sprite(new T.SpriteMaterial({ map:KD.tex.glow, color:cols[i%3], blending:T.AdditiveBlending, transparent:true, depthWrite:false })); sp.position.set((Math.random()-0.5)*1.2, 1.0 + Math.random()*0.5, (Math.random()-0.5)*2.4); fire.add(sp); }
+    m.root.add(fire); ent.fire = fire;
+  } else if (ent.fire){ m.root.remove(ent.fire); ent.fire = null; }
+}
+C.setWrecked = setWrecked;
+function burn(dt){
+  var g = C.g, list = [g.me].concat(g.bots.map(function(b){ return b.ent; })).concat(Object.keys(g.rem).map(function(k){ return g.rem[k]; }));
+  list.forEach(function(e){ if (!e || !e.wrecked || !e.fire) return; var p = e.model.root.position;
+    e.fire.children.forEach(function(sp){ var k = 1.2 + Math.random()*1.4; sp.scale.set(k, k*1.4, 1); sp.material.opacity = 0.6 + Math.random()*0.4; });
+    e.model.body.position.y = e.model.bodyY - 0.12; e.model.body.rotation.z = 0.07;
+    if (g.smoke && Math.random() < 0.7) g.smoke.emit(p.x + (Math.random()-0.5)*1.5, p.y + 1.4, p.z + (Math.random()-0.5)*1.5, (Math.random()-0.5)*0.6, 1.5 + Math.random(), (Math.random()-0.5)*0.6, new T.Color(0x161616), 1.0, 2.2 + Math.random(), 0.55, 1.8); });
+}
 function r1(x){ return Math.round(x*10)/10; } function r3(x){ return Math.round(x*1000)/1000; }
 
-function tracer(x, y, z, h, len){
-  var a = new T.Vector3(x + Math.sin(h)*2.4, y + 0.9, z + Math.cos(h)*2.4), b = new T.Vector3(x + Math.sin(h)*len, y + 0.9, z + Math.cos(h)*len);
-  var geo = new T.BufferGeometry().setFromPoints([a, b]), ln = new T.Line(geo, C.tracerMat); C.group.add(ln); C.fx.push({ o:ln, t:0.05 });
+var trGeo = null, trMat = null, flMat = null;
+function tracer(x, y, z, h, len, tx, tz){
+  if (!trGeo){ trGeo = new T.BoxGeometry(0.06, 0.06, 1); trGeo.translate(0, 0, 0.5); trMat = new T.MeshBasicMaterial({ color:0xffd27a, transparent:true, opacity:0.95, blending:T.AdditiveBlending, depthWrite:false });
+    flMat = new T.SpriteMaterial({ map:KD.tex.glow, color:0xffc060, blending:T.AdditiveBlending, transparent:true, depthWrite:false }); }
+  var sx = x + Math.sin(h)*2.4, sz = z + Math.cos(h)*2.4, ex = tx != null ? tx : x + Math.sin(h)*len, ez = tz != null ? tz : z + Math.cos(h)*len;
+  var dl = Math.hypot(ex - sx, ez - sz), m = new T.Mesh(trGeo, trMat);
+  m.position.set(sx, y + 0.9, sz); m.rotation.y = Math.atan2(ex - sx, ez - sz); m.scale.set(1, 1, Math.max(1, dl*(0.5 + Math.random()*0.4))); C.group.add(m); C.fx.push({ o:m, t:0.06 });
+  var f = new T.Sprite(flMat); f.position.set(sx, y + 0.9, sz); f.scale.set(1.1, 1.1, 1); C.group.add(f); C.fx.push({ o:f, t:0.04 });
 }
 function fireGun(x, y, z, h, mine, who){
   var hitLen = GUN_RANGE;
   if (mine){
-    var best = null, bd = 1e9;
-    targets().forEach(function(t){ var dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz); if (d > GUN_RANGE || d < 1) return;
-      var ang = Math.atan2(dx, dz) - h; while (ang > Math.PI) ang -= 2*Math.PI; while (ang < -Math.PI) ang += 2*Math.PI;
-      if (Math.abs(ang) < GUN_CONE + 1.6/d && d < bd){ bd = d; best = t; } });
-    if (best){ hitLen = bd; hitTarget(best, GUN_DMG, Math.sin(h)*0.35, Math.cos(h)*0.35); }
+    var b = C.lock;
     KD.audio.burst(2600, 0.05, 0.08, 'bandpass');
+    if (b){ var d = Math.hypot(b.x - x, b.z - z), ah = Math.atan2(b.x - x, b.z - z); hitTarget(b, GUN_DMG, Math.sin(ah)*0.35, Math.cos(ah)*0.35); C.hitT = 0.08; tracer(x, y, z, ah, d, b.x + (Math.random()-0.5)*0.6, b.z + (Math.random()-0.5)*0.6); return; }
   }
   tracer(x, y, z, h, hitLen);
 }
 function hitTarget(t, dmg, kx, kz){
   if (t.kind === 'bot'){
     var b = t.ref; b.hp -= dmg; b.speed *= Math.max(0.6, 1 - dmg*0.004);
-    if (b.hp <= 0 && !(b.wreckT > 0)){ b.wreckT = RESPAWN; explode(b.x, b.y, b.z); b.ent.model.root.visible = false; credit(myId(), C.ctx.myName()); }
+    if (b.hp <= 0 && !(b.wreckT > 0)){ b.wreckT = RESPAWN; explode(b.x, b.y, b.z); setWrecked(b.ent, true); credit(myId(), C.ctx.myName()); }
   } else {
     C.ctx.send({ k:'hit', to:t.id, d:Math.round(dmg*10)/10, kx:r1(kx), kz:r1(kz) });
   }
@@ -126,7 +177,7 @@ function damageMe(dmg, kx, kz, byName, byId){
   me.hp -= dmg; var sh = Math.sin(c.h), ch = Math.cos(c.h);
   c.wvx += kx*6; c.wvz += kz*6; c.syncLocal(); c.r += (Math.random() - 0.5)*dmg*0.05;
   if (me.hp <= 0){
-    me.dead = RESPAWN; me.deaths++; explode(c.x, c.y, c.z); C.g.me.model.root.visible = false;
+    me.dead = RESPAWN; me.deaths++; explode(c.x, c.y, c.z); setWrecked(C.g.me, true);
     C.ctx.toast('Wrecked by ' + (byName || 'someone'), '#ff2d55');
     if (byId) { credit(byId, byName); C.ctx.send({ k:'wreck', by:byId }); }
     else if (byName) { var bid = 'bot:' + byName; credit(bid, byName); }
@@ -206,7 +257,7 @@ C.onEvent = function(ev){
 // remote cars: tracers when they shoot, hidden while wrecked
 C.remoteVisual = function(e, s){
   if (!C.active) return;
-  e.model.root.visible = !(s.f & 512);
+  setWrecked(e, !!(s.f & 512));
   if ((s.f & 256) && !(s.f & 512)){ e.gunT = (e.gunT||0) - 1/60; if (e.gunT <= 0){ e.gunT = GUN_RATE; tracer(s.x, s.y, s.z, s.h, 60); } }
 };
 C.flags = function(){ return !C.active ? 0 : (C.me.firing && C.me.dead <= 0 ? 256 : 0) | (C.me.dead > 0 ? 512 : 0); };
