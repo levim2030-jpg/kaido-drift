@@ -721,6 +721,15 @@ KD.buildCar = function(cfg, opts){
   var nb = pr.bot(1), nt = pr.top(1);
   var intake = new T.Mesh(plate(W*0.46, Math.min(0.14, (nt-nb)*0.4), 0.08, 0.03), M.honey); intake.position.set(W*0.06, nb + 0.09, Z(1)-0.02); shell.add(intake);
   if (b.lights!=='popup' && b.style!=='truck'){ var gr2 = new T.Mesh(plate(W*0.3, 0.06, 0.06, 0.02), M.honey); gr2.position.set(0, nt - 0.06, Z(1)-0.015); shell.add(gr2); }
+  if (b.grille === 'lux'){ // tall chrome slat grille and a hood ornament
+    var gh = (nt - nb)*0.72, gw = 0.52, gy = nb + 0.07 + gh/2, gz = Z(1) - 0.01;
+    var gfr = new T.Mesh(plate(gw+0.05, gh+0.05, 0.07, 0.03), M.chrome); gfr.position.set(0, gy, gz-0.02); shell.add(gfr);
+    var gin = new T.Mesh(plate(gw, gh, 0.06, 0.02), std(0x050506, 0.5, 0.3)); gin.position.set(0, gy, gz-0.005); shell.add(gin);
+    for (var gs=0; gs<11; gs++){ var sl = new T.Mesh(new T.BoxGeometry(0.014, gh*0.96, 0.03), M.chrome); sl.position.set(-gw/2 + 0.03 + gs*(gw-0.06)/10, gy, gz+0.02); shell.add(sl); }
+    var orn = new T.Group(), ob = new T.Mesh(new T.CylinderGeometry(0.018, 0.024, 0.03, 12), M.chrome); orn.add(ob);
+    var ost = new T.Mesh(new T.BoxGeometry(0.008, 0.07, 0.03), M.chrome); ost.position.y = 0.05; orn.add(ost);
+    orn.position.set(0, nt + 0.015, Z(1) - 0.12); shell.add(orn);
+  }
   [-1,1].forEach(function(sd){ var fog = new T.Mesh(new T.CircleGeometry(0.035, 14), M.white); fog.position.set(sd*W*0.38, nb+0.1, Z(1)+0.022); shell.add(fog); });
   var pm = new T.MeshStandardMaterial({map:plateTex(cfg,true), roughness:0.5}); pm.map._own = true;
   var fp = new T.Mesh(new T.PlaneGeometry(0.33,0.165), pm); fp.position.set(-W*0.28, nb+0.1, Z(1)+0.03); shell.add(fp);
@@ -861,8 +870,10 @@ KD.buildCar = function(cfg, opts){
     var an = new T.Mesh(new T.CylinderGeometry(0.0025, 0.004, 0.36, 5), M.dark); var at2 = 0.12; an.position.set(-sideX(at2, pr.top(at2)-0.02)*0.85, pr.top(at2)+0.17, Z(at2)); an.rotation.x = -0.12; shell.add(an);
   }
   // tow hooks
+  if (b.grille !== 'lux'){
   var hook = new T.Mesh(plate(0.05, 0.035, 0.07, 0.01), std(0xd42a2a, 0.3, 0.4)); hook.position.set(W*0.3, nb+0.02, Z(1)+0.02); shell.add(hook);
   var hook2 = hook.clone(); hook2.position.set(W*0.32, pr.bot(0)+0.04, Z(0)-0.02); shell.add(hook2);
+  }
   // dash gauges and shifter
   var gm2 = new T.MeshBasicMaterial({color:0x38e1ff});
   [-0.44, -0.3].forEach(function(gx){ var gg = new T.Mesh(new T.CircleGeometry(0.035, 16), gm2); gg.position.set(gx, by+0.06, Z(b.c1)-0.535); gg.rotation.y = Math.PI; shell.add(gg); });
