@@ -215,7 +215,9 @@ function show(name){
   cur = name;
   $('hud').classList.toggle('on', !!game && (name==='game' || name==='pause' || name==='results'));
   $('touch').classList.toggle('on', isTouch && name==='game');
-  $('touch').classList.toggle('combat', !!(game && KD.Combat.active)); $('touch').classList.toggle('hydro', !!(game && game.me && game.me.model.def.hydro)); $('hydHint').classList.toggle('on', !!(game && game.me && game.me.model.def.hydro) && !isTouch);
+  $('touch').classList.toggle('combat', !!(game && KD.Combat.active)); var dme = game && game.me && game.me.model.def, special = !!(dme && (dme.hydro || dme.rocket));
+  $('touch').classList.toggle('hydro', special); $('hydHint').classList.toggle('on', special && !isTouch);
+  if (dme) $('hydHint').innerHTML = dme.rocket ? '<b>J</b> Jump <b>Shift</b> Boost <b>W/S</b> Pitch <b>Space</b>+<b>A/D</b> Roll' : '<b>J</b> Bounce';
   if (!game && name==='menu') gOrbit.auto = true;
   if (gModel) gModel.setLights(name==='garage' && gTab==='Lights');
   if (name!=='game') $('nosfx').classList.remove('on');
@@ -286,7 +288,8 @@ function openSetup(mode){
 $('startBtn').onclick = function(){
   var weap = KD.isWeap(GAR.cur);
   if (setup.mode==='combat'){ setup.carId = weap ? GAR.cur : (GAR.wcar || 'bulwark'); if (!weap) toast('Combat uses weaponized cars: driving the '+KD.carDef(setup.carId).name); }
-  else { setup.carId = null; if (weap){ toast('Weaponized cars are for Combat mode only. Pick another car in the Garage.', '#ff2d55'); return; } }
+  else { setup.carId = null; if (weap){ toast('Weaponized cars are for Combat mode only. Pick another car in the Garage.', '#ff2d55'); return; }
+    if (KD.carDef(GAR.cur).secret && setup.mode !== 'train'){ toast('The Skyrocket only flies in Free drift. Pick another car in the Garage.', '#38e1ff'); return; } }
   startGame(setup.mode, setup.track, setup);
 };
 
@@ -392,8 +395,8 @@ function renderGarage(){
   var c = curCfg(), h = '';
   if (gTab==='Car'){
     var lastCat = null;
-    h = '<div class="cars">'+KD.CARS.map(function(d){ var th = thumbs[d.id], head = '';
-      if (d.cat !== lastCat){ lastCat = d.cat; head = '<div class="cathead">'+esc(d.cat === 'Weaponized' ? 'Weaponized · Combat only' : d.cat)+'</div>'; }
+    h = '<div class="cars">'+KD.CARS.filter(function(d){ return !d.secret || KD.secretOn(); }).map(function(d){ var th = thumbs[d.id], head = '';
+      if (d.cat !== lastCat){ lastCat = d.cat; head = '<div class="cathead">'+esc(d.cat === 'Weaponized' ? 'Weaponized · Combat only' : d.cat === 'Secret' ? 'Secret · Free drift only' : d.cat)+'</div>'; }
       return head + (function(){
       return '<button class="carbtn'+(d.id===GAR.cur?' on':'')+'" data-car="'+d.id+'"><div class="cthumb">'+(th ? '<img alt="" src="'+th.url+'">' : '<i></i>')+'</div>'
         +'<div class="cmeta"><b>'+esc(d.name)+'</b><em style="color:'+DIFFCOL[d.diff]+'">'+d.diff.toUpperCase()+'</em></div><span>'+esc(d.tag)+' · '+Math.round(d.power/745.7)+' hp</span></button>'; })(); }).join('')+'</div>';
@@ -468,12 +471,31 @@ $('gbody').addEventListener('focusin', function(e){ var w = e.target.closest('[d
 $('gReset').onclick = function(){ GAR.cfgs[GAR.cur] = KD.defaultCfg(GAR.cur); saveGar(); rebuildPreview(); renderGarage(); };
 document.querySelector('#scr-garage [data-go="menu"]').addEventListener('click', function(e){
   if (garageFrom==='lobby'){ e.stopPropagation(); N.setMe({ cfg:curCfg(), ready:false }); show('lobby'); renderLobby(); }
+  else if (garageFrom==='pause'){ e.stopPropagation(); garageFrom = 'menu'; leavePauseGarage(); }
 }, true);
+// garage opened from the pause menu in free drift: drive away in whatever car and parts you picked
+var gPrevCar = null;
+function leavePauseGarage(){
+  if (!game){ show('menu'); return; }
+  var d = KD.carDef(GAR.cur), msg = '';
+  if (d.weap) msg = 'Weaponized cars are for Combat mode only';
+  else if (d.secret && game.mode !== 'train') msg = 'The Skyrocket only flies in single-player Free drift';
+  if (msg && gPrevCar){ GAR.cur = gPrevCar; saveGar(); rebuildPreview(); }
+  if (canSwap()) swapCar(GAR.cur); else resume();
+  if (msg) toast(msg+': kept your '+KD.carDef(GAR.cur).name, '#ff2d55');
+}
 
 // ---------------- HUD helpers ----------------
 var toastT = 0;
 KD.toast = function(m, c){ toast(m, c); };
-function toast(msg, color){ var t = $('toast'); t.textContent = msg; t.style.color = color||''; t.classList.remove('hide'); toastT = 1.6; }
+// outside a game the HUD (and its toast) is hidden, so menus get a floating note instead
+var noteEl = null, noteT = 0;
+function menuNote(msg, color){
+  if (!noteEl){ noteEl = document.createElement('div'); noteEl.style.cssText = 'position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:60;padding:10px 18px;border-radius:10px;background:rgba(7,8,12,.88);border:1px solid rgba(255,255,255,.14);font:600 15px "Chakra Petch",Arial,sans-serif;letter-spacing:.02em;text-align:center;max-width:86vw;transition:opacity .3s;pointer-events:none'; document.body.appendChild(noteEl); }
+  noteEl.textContent = msg; noteEl.style.color = color || '#fff'; noteEl.style.opacity = '1';
+  clearTimeout(noteT); noteT = setTimeout(function(){ noteEl.style.opacity = '0'; }, 3200);
+}
+function toast(msg, color){ if (!$('hud').classList.contains('on')){ menuNote(msg, color); return; } var t = $('toast'); t.textContent = msg; t.style.color = color||''; t.classList.remove('hide'); toastT = 1.6; }
 var hudCache = {};
 function setText(id, v){ if (hudCache[id] !== v){ hudCache[id] = v; $(id).textContent = v; } }
 function setHTML(id, v){ if (hudCache[id] !== v){ hudCache[id] = v; $(id).innerHTML = v; } }
@@ -516,6 +538,7 @@ function makeCarEntity(cfg, isPlayer){
   if (S.gfx!=='low') model.root.traverse(function(c){ if (c.isMesh && c.parent!==model.root) c.castShadow = true; });
   scene.add(model.root);
   if (isPlayer && model.def.song) KD.Clip.prepare();
+  if (isPlayer && model.def.rocket) setTimeout(function(){ if (game && game.me && game.me.model === model) toast(game.mode==='train' ? (isTouch ? 'HOP to jump, NOS to boost and fly' : 'J to jump, Shift to boost: time to fly') : 'The Skyrocket only flies in Free drift', '#38e1ff'); }, 900);
   if (isPlayer && model.def.hydro) setTimeout(function(){ if (game && game.me && game.me.model === model) toast(model.def.hydro === 'soft' ? (isTouch ? 'Tap HOP to bounce' : 'Press J to bounce') : (isTouch ? 'Tap HOP, keep tapping to stand it up' : 'Press J to hop · keep tapping or hold J to stand it up'), '#ffc83d'); }, 900);
   return { model:model, cfg:cfg, smokeCol:new T.Color(cfg.smoke), lastSk:[null,null], player:isPlayer, wf:0 };
 }
@@ -559,7 +582,7 @@ function buildGame(mode, trackId, opts, mp){
     var n = opts.bots||3, skill = [0.8, 0.9, 0.99][opts.diff==null?1:opts.diff];
     var prof = KD.speedProfile(trk, 10.5, 64, 7.5, 12);
     for (var i=0;i<n;i++){
-      var pool = KD.CARS.filter(function(cd){ return mode==='combat' ? !!cd.weap : !cd.weap; });
+      var pool = KD.CARS.filter(function(cd){ return mode==='combat' ? !!cd.weap : (!cd.weap && !cd.secret); });
       var bc = KD.defaultCfg(pool[(mode==='combat' ? i : i*3+1)%pool.length].id); bc.paint = KD.PAINTS[(i*5+3)%KD.PAINTS.length]; bc.rim = i%KD.RIMS.length; bc.spoiler = 1+i%5; bc.livery = [1,5,6,10,15][i%5]; bc.number = 10+i*7;
       bc.smoke = KD.SMOKE[(i+1)%KD.SMOKE.length]; bc.kit = i%3; bc.stance = 0.7;
       var bot = new KD.Bot(trk, i, prof, skill*(1 - i*0.012), bc, BOTNAMES[i]);
@@ -612,7 +635,7 @@ function renderPause(){
     if (N.isHost) btns.push(['lobby','Back to lobby (everyone)','']);
     btns.push(['settings','Settings',''], ['quit','Leave lobby','']);
   } else btns.push(['restart','Restart',''], ['settings','Settings',''], ['quit','Main menu','']);
-  if (canSwap()) btns.splice(1, 0, ['car','Change car','']);
+  if (canSwap()) btns.splice(1, 0, ['garage','Garage','']);
   $('pauseRoom').innerHTML = room;
   $('pauseBtns').innerHTML = btns.map(function(x){ return '<button class="btn '+x[2]+'" data-p="'+x[0]+'" style="justify-content:center">'+x[1]+'</button>'; }).join('');
 }
@@ -623,11 +646,9 @@ $('pauseBtns').addEventListener('click', function(e){
   else if (a==='settings'){ settingsFrom = 'pause'; openSettings(); }
   else if (a==='lobby') N.endGame();
   else if (a==='quit') quitToMenu();
-  else if (a==='car'){
-    $('pauseRoom').innerHTML = '<div class="label">Pick a car (keeps your paint and parts)</div><div class="row" id="swapList" style="max-height:46vh;overflow:auto">'+KD.CARS.filter(function(d){ return !d.weap; }).map(function(d){ return '<button class="chip'+(d.id===game.me.cfg.car?' on':'')+'" data-swap="'+d.id+'">'+esc(d.name)+' <span style="opacity:.6">'+esc(d.cat)+'</span></button>'; }).join('')+'</div>';
-  }
+  else if (a==='garage' && canSwap()){ garageFrom = 'pause'; gPrevCar = game.me.cfg.car; openGarage(); }
+
 });
-$('pauseRoom').addEventListener('click', function(e){ var b = e.target.closest('[data-swap]'); if (b) swapCar(b.dataset.swap); });
 function canSwap(){ return game && !KD.Combat.active && !game.race && (game.mode==='train' || game.mode==='mp'); }
 // switch cars without leaving free roam: same spot, same speed
 function swapCar(id){ KD.Clip.stop();
@@ -666,7 +687,7 @@ function updateCarVisual(ent, s, dt, flags){
   var sh = Math.sin(s.h), ch = Math.cos(s.h);
   var b = def.L*def.wf, a = def.L - b, off = s.isBot ? 0 : (a-b)/2;
   root.position.set(s.x + sh*off, s.y, s.z + ch*off);
-  root.rotation.order = 'YXZ'; root.rotation.y = s.h; root.rotation.x = -(s.pitch||0);
+  root.rotation.order = 'YXZ'; root.rotation.y = s.h; root.rotation.x = -(s.pitch||0); root.rotation.z = s.bank||0;
   var rs = s.roll||1;
   m.body.rotation.z = clamp((s.ay||0)*0.011*rs, -0.08, 0.08); m.body.rotation.x = -clamp((s.ax||0)*0.006*rs, -0.05, 0.05);
   if (def.hydro && dt > 0){
@@ -894,7 +915,7 @@ function renderLobby(){
   $('lbLaps').innerHTML = L0.mode==='race' ? [1,2,3,5].map(function(l){ return '<button class="chip'+(L0.laps===l?' on':'')+'" data-l="'+l+'"'+(host?'':' disabled')+'>'+l+' lap'+(l>1?'s':'')+'</button>'; }).join('') : '';
   var others = L0.players.filter(function(p){ return !p.host; }), notReady = others.filter(function(p){ return !p.ready; });
   // weaponized cars only fight weaponized cars
-  var combat = L0.mode==='combat', badCar = L0.players.filter(function(p){ return KD.isWeap(p.cfg.car) !== combat; }), meBad = me && KD.isWeap(me.cfg.car) !== combat;
+  var combat = L0.mode==='combat', badCar = L0.players.filter(function(p){ return KD.isWeap(p.cfg.car) !== combat || !!KD.carDef(p.cfg.car).secret; }), meBad = me && (KD.isWeap(me.cfg.car) !== combat || !!KD.carDef(me.cfg.car).secret);
   $('lbReady').style.display = host ? 'none' : '';
   $('lbReady').textContent = me && me.ready ? 'Not ready' : 'Ready';
   $('lbReady').classList.toggle('primary', !(me && me.ready));
@@ -902,6 +923,7 @@ function renderLobby(){
   $('lbStart').disabled = host && (notReady.length > 0 || badCar.length > 0);
   $('lbReady').disabled = !!meBad && !(me && me.ready);
   $('lbStart').style.opacity = $('lbStart').disabled ? 0.45 : 1;
+  if (meBad && KD.carDef(me.cfg.car).secret) { $('lbErr').textContent = 'The Skyrocket is for single-player Free drift only. Open Garage and pick another car.'; return; }
   if (meBad) { $('lbErr').textContent = combat ? 'Combat needs a weaponized car: open Garage and pick one (Weaponized category).' : 'Weaponized cars are only for Combat. Open Garage and pick a normal car.'; return; }
   if (host && badCar.length){ $('lbErr').textContent = badCar.map(function(p){ return p.name; }).slice(0,3).join(', ')+(combat ? ' needs a weaponized car for Combat.' : ' has a weaponized car (Combat only).'); return; }
   $('lbErr').textContent = host ? (notReady.length ? 'Waiting for '+notReady.map(function(p){ return p.name; }).slice(0,3).join(', ')+(notReady.length>3?' and others':'')+' to ready up.' : (others.length ? 'Everyone is ready.' : 'Send the code to your friends, or start solo.')) : (L0.phase==='game' ? 'Session in progress, joining...' : 'Waiting for the host to start.');
@@ -984,9 +1006,11 @@ function updateGame(dt){
   if (KD.Combat.active) inp = KD.Combat.update(dt, inp);
   hydroInput(g.me, inp, true);
   g.braking = inp.brake > 0 && c.u > 1;
+  var rocket = KD.Rocket.is(c) && g.mode==='train';
+  if (rocket && !frozen) KD.Rocket.frame(c, inp, A);
   g.acc += dt; var steps = 0, imp = 0;
   while (g.acc >= STEP && steps < 12){
-    if (!frozen){ c.step(inp, STEP, trk, S.assist); imp = Math.max(imp, c.impact); }
+    if (!frozen){ if (rocket) KD.Rocket.step(c, inp, STEP, trk, S.assist); else c.step(inp, STEP, trk, S.assist); imp = Math.max(imp, c.impact); }
     else { c.prevThrottle = revIn||0; c.rpm += (900 + (revIn||0)*6000 - c.rpm)*0.05; }
     g.acc -= STEP; steps++;
   }
@@ -1012,7 +1036,7 @@ function updateGame(dt){
   if (trk.lot) trk.updateCones(dt, [c]);
   var spd = Math.hypot(c.u, c.v), slip = c.spin ? 1 : (c.slipR > 0.16 && spd > 4) ? Math.min(1, (c.slipR-0.12)*2.2) : (inp.hand && spd > 3) ? 0.7 : 0;
   g.me.sliding = slip > 0.15;
-  updateCarVisual(g.me, { x:c.x, y:c.y, z:c.z, h:c.h, pitch:c.pitch, ax:c.ax, ay:c.ay, roll:c.rollScale, delta:c.delta, wf:c.wf, wr:c.wr, vx:c.wvx, vz:c.wvz, backfire:c.backfire, nos:c.nosOn, brake:g.braking, lights:g.lightsOn }, dt, { slide:slip });
+  updateCarVisual(g.me, { x:c.x, y:c.y, z:c.z, h:c.h, pitch:c.pitch, bank:c.bank||0, ax:c.ax, ay:c.ay, roll:c.rollScale, delta:c.delta, wf:c.wf, wr:c.wr, vx:c.wvx, vz:c.wvz, backfire:c.backfire, nos:c.nosOn, brake:g.braking, lights:g.lightsOn }, dt, { slide:slip });
   if (g.mode !== 'race' || (r && r.phase==='go')) updateDrift(dt);
   if (g.mode==='mp' && N.lobby) mpTick(dt);
   if (!game || game !== g) return;
@@ -1061,10 +1085,11 @@ function updateGame(dt){
 function frame(now){
   requestAnimationFrame(frame);
   var dt = Math.min(0.05, (now - last)/1000); last = now;
-  if (game){
+  if (game && cur !== 'garage'){
     if (!game.paused || game.mode==='mp') updateGame(dt);
     draw(scene, camera, dt);
   } else {
+    if (game && game.mode==='mp') updateGame(dt);
     if (gOrbit.goal){ var gl = gOrbit.goal, k = Math.min(1, dt*4); var da = gl.a - gOrbit.a; while (da > Math.PI) da -= 2*Math.PI; while (da < -Math.PI) da += 2*Math.PI;
       if (gOrbit.auto && !gOrbit.drag) gl.a += dt*0.22;
       gOrbit.a += da*k; gOrbit.e += (gl.e - gOrbit.e)*k; gOrbit.d += (gl.d - gOrbit.d)*k; gOrbit.ty += (gl.ty - gOrbit.ty)*k; gOrbit.tz += ((gl.tz||0) - gOrbit.tz)*k; }
@@ -1077,6 +1102,22 @@ function frame(now){
     draw(gScene, gcam, 0);
   }
 }
+
+// ---------------- secret: tap the menu logo 5 times quickly ----------------
+(function(){
+  var taps = [], logo = document.querySelector('#scr-menu .logo');
+  if (!logo) return;
+  logo.addEventListener('pointerdown', function(){
+    var now = performance.now(); taps = taps.filter(function(t){ return now - t < 4000; }); taps.push(now);
+    if (taps.length < 5) return;
+    taps = [];
+    if (KD.secretOn()){ toast('The Skyrocket is already in your garage (Secret)', '#38e1ff'); return; }
+    try { localStorage.setItem('kd_secret', '1'); } catch(e){}
+    A.init(); [523, 659, 784, 1047].forEach(function(f, i){ setTimeout(function(){ A.beep(f, 0.18); }, i*110); });
+    GAR.cur = 'skyrocket'; saveGar(); rebuildPreview();
+    toast('SECRET UNLOCKED: Skyrocket. It flies, but only in Free drift', '#38e1ff');
+  });
+})();
 
 // ---------------- boot ----------------
 window.addEventListener('resize', resize);
