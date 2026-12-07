@@ -647,6 +647,7 @@ KD.buildCar = function(cfg, opts){
   var def = KD.carDef(cfg.car), b = def.b, len = def.len, W = def.W;
   var pr = profiles(def, cfg);
   var fin = KD.FINISHES.find(function(f){return f.id===cfg.finish;}) || KD.FINISHES[0];
+  if (fin.gold) cfg = Object.assign({}, cfg, { paint:'#f0c04a' });   // 24K Gold: the body itself turns gold
   var root = new T.Group(), body = new T.Group(); root.add(body);
   var offZ = -(pr.zf + pr.zr)/2; // wheelbase centre at origin
   var shell = new T.Group(); shell.position.z = offZ; body.add(shell);
