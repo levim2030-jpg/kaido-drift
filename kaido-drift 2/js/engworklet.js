@@ -4,20 +4,29 @@
 // then through a muffler filter. Small random changes per firing keep it from sounding like a buzzer.
 var ENGINES = {
   //      firing angles (deg)                 bank per cylinder        pulse len (deg)  pipe ms per bank  rpm scale  level
-  i3:    { fire:[0,240,480],                      bank:[0,0,0],                 dur:95,  pipe:[4.6,4.6], scale:1.0,  lvl:0.98, rough:0.16 },
-  i4:    { fire:[0,180,360,540],                  bank:[0,0,0,0],               dur:85,  pipe:[3.9,3.9], scale:1.0,  lvl:1.0,  rough:0.1 },
-  i6:    { fire:[0,120,240,360,480,600],          bank:[0,0,0,0,0,0],           dur:75,  pipe:[3.1,3.1], scale:1.0,  lvl:1.02, rough:0.07 },
-  v2:    { fire:[0,270],                          bank:[0,0],                   dur:120, pipe:[5.2,5.2], scale:0.75, lvl:1.08, rough:0.2 },
-  v4:    { fire:[0,90,360,450],                   bank:[0,1,0,1],               dur:95,  pipe:[3.7,4.4], scale:0.9,  lvl:1.05, rough:0.13 },
-  v6:    { fire:[0,120,240,360,480,600],          bank:[0,1,0,1,0,1],           dur:80,  pipe:[3.4,3.9], scale:0.95, lvl:1.04,  rough:0.08 },
-  v8:    { fire:[0,90,180,270,360,450,540,630],   bank:[0,1,0,0,1,0,1,1],       dur:85,  pipe:[4.4,5.3], scale:0.82, lvl:1.04,  rough:0.11 },
-  v10:   { fire:[0,72,144,216,288,360,432,504,576,648], bank:[0,1,0,1,0,1,0,1,0,1], dur:68, pipe:[2.9,3.3], scale:0.92, lvl:1.12, rough:0.06 },
-  v12:   { fire:[0,60,120,180,240,300,360,420,480,540,600,660], bank:[0,1,0,1,0,1,0,1,0,1,0,1], dur:58, pipe:[2.4,2.7], scale:0.95, lvl:1.22, rough:0.04 },
-  v16:   { fire:[0,45,90,135,180,225,270,315,360,405,450,495,540,585,630,675], bank:[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1], dur:50, pipe:[3.0,3.4], scale:0.72, lvl:1.38, rough:0.04 },
-  rotary:{ fire:[0,180,360,540],                  bank:[0,0,0,0],               dur:160, pipe:[2.7,2.7], scale:1.0,  lvl:0.84, rough:0.22, buzz:1 },
+  i3:    { fire:[0,240,480],                      bank:[0,0,0],                 dur:95,  pipe:[4.6,4.6], scale:1.0,  lvl:0.98, rough:0.16, pf:0.8, mix:0.35, lp:3200 },
+  i4:    { fire:[0,180,360,540],                  bank:[0,0,0,0],               dur:85,  pipe:[3.9,3.9], scale:1.0,  lvl:1.0,  rough:0.1, pf:1.0, mix:0.22, lp:4200 },
+  i6:    { fire:[0,120,240,360,480,600],          bank:[0,0,0,0,0,0],           dur:75,  pipe:[3.1,3.1], scale:1.0,  lvl:1.02, rough:0.07, pf:1.28, mix:0.3, lp:5200 },
+  v2:    { fire:[0,270],                          bank:[0,0],                   dur:120, pipe:[5.2,5.2], scale:0.75, lvl:1.08, rough:0.2, pf:0.55, mix:0.5, lp:1700 },
+  v4:    { fire:[0,90,360,450],                   bank:[0,1,0,1],               dur:95,  pipe:[3.7,4.4], scale:0.9,  lvl:1.05, rough:0.13, pf:0.9, mix:0.38, lp:3000 },
+  v6:    { fire:[0,120,240,360,480,600],          bank:[0,1,0,1,0,1],           dur:80,  pipe:[3.4,3.9], scale:0.95, lvl:1.04,  rough:0.08, pf:1.15, mix:0.3, lp:4000 },
+  v8:    { fire:[0,90,180,270,360,450,540,630],   bank:[0,1,0,0,1,0,1,1],       dur:85,  pipe:[4.4,5.3], scale:0.82, lvl:1.04,  rough:0.11, pf:0.82, mix:0.5, lp:1900 },
+  v10:   { fire:[0,72,144,216,288,360,432,504,576,648], bank:[0,1,0,1,0,1,0,1,0,1], dur:68, pipe:[2.9,3.3], scale:0.92, lvl:1.12, rough:0.06, pf:1.45, mix:0.35, lp:6000 },
+  v12:   { fire:[0,60,120,180,240,300,360,420,480,540,600,660], bank:[0,1,0,1,0,1,0,1,0,1,0,1], dur:58, pipe:[2.4,2.7], scale:0.95, lvl:1.22, rough:0.04, pf:1.7, mix:0.32, lp:7000 },
+  v16:   { fire:[0,45,90,135,180,225,270,315,360,405,450,495,540,585,630,675], bank:[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1], dur:50, pipe:[3.0,3.4], scale:0.72, lvl:1.38, rough:0.04, pf:1.35, mix:0.42, lp:3800 },
+  rotary:{ fire:[0,180,360,540],                  bank:[0,0,0,0],               dur:160, pipe:[2.7,2.7], scale:1.0,  lvl:0.84, rough:0.22, buzz:1, pf:1.35, mix:0.45, lp:6500 },
   ev:    { electric:1 }
 };
 var KINDS = ['i4','i3','i6','v2','v4','v6','v8','v10','v12','v16','rotary','ev'];
+// pitch of the free BaseCar recordings (Bungee Engine Audio, MIT) measured every 0.5 s
+var ACCF = [50,51,54,57,60,63,66,69,72,75,79,82,86,89,94,98,102,108,113,120,127,134,141,149,156,164,171,178,186,192,199];
+var DCCF = [192,185,178,172,166,159,154,149,143,138,133,128,123,118,112,106,99,94,89,84,80,76,71,67,61,56,51,42,41];
+// time (s) in a recording where its pitch equals f
+function timeFor(tab, f){
+  var up = tab[tab.length-1] > tab[0], n = tab.length;
+  for (var i = 0; i < n-1; i++){ var a = tab[i], b = tab[i+1]; if ((up && f >= a && f <= b) || (!up && f <= a && f >= b)) return (i + (f - a)/(b - a || 1))*0.5; }
+  return up ? (f < tab[0] ? 0 : (n-1)*0.5) : (f > tab[0] ? 0 : (n-1)*0.5);
+}
 function mod(a, m){ a %= m; return a < 0 ? a + m : a; }
 
 class KDEngine extends AudioWorkletProcessor {
@@ -37,6 +46,10 @@ class KDEngine extends AudioWorkletProcessor {
     this.dl = [new Float32Array(2048), new Float32Array(2048)]; this.dw = 0;
     this.f = [[0,0],[0,0]]; this.hpY = 0; this.hpX = 0; this.tY = 0; this.tX = 0; this.mix = 0; this.ph = 0; this.ph2 = 0; this.lfo = 0;
     var o = arguments[0] && arguments[0].processorOptions; this.setType(o && o.type || 'i4');
+    this.buf = null; this.gl = Math.round(0.07*this.sr); this.hop = this.gl >> 1; this.gc = 0;
+    this.gr = []; for (var g = 0; g < 6; g++) this.gr.push({ on:false, src:null, pos:0, rate:1, i:0, w:0 });
+    this.lpS = 0; this.mixS = 1;
+    var self = this; this.port.onmessage = function(e){ if (e.data && e.data.acc) self.buf = e.data; };
   }
   rnd(){ this.seed = (this.seed*1664525 + 1013904223) >>> 0; return this.seed/4294967296; }
   setType(t){
@@ -47,6 +60,18 @@ class KDEngine extends AudioWorkletProcessor {
   fire(bank, amp, len){
     var i = this.np < 24 ? this.np++ : 0;
     this.pA[i] = amp; this.pPos[i] = 0; this.pLen[i] = len; this.pBank[i] = bank; this.pN[i] = 0.25 + this.rnd()*0.5;
+  }
+  grain(src, t, rate, w){
+    if (!src || w < 0.001) return;
+    for (var g = 0; g < this.gr.length; g++){ var G = this.gr[g]; if (!G.on){ G.on = true; G.src = src; G.pos = Math.max(0, Math.min(src.length - this.gl*rate - 2, t*this.sr + (this.rnd()-0.5)*0.01*this.sr)); G.rate = rate; G.i = 0; G.w = w; return; } }
+  }
+  grains(){
+    var v = 0, gl = this.gl;
+    for (var g = 0; g < this.gr.length; g++){ var G = this.gr[g]; if (!G.on) continue;
+      var p = G.pos + G.i*G.rate, i0 = p|0, fr = p - i0, sm = G.src[i0]*(1-fr) + G.src[i0+1]*fr;
+      v += sm*G.w*(0.5 - 0.5*Math.cos(2*Math.PI*G.i/gl));
+      if (++G.i >= gl) G.on = false; }
+    return v;
   }
   process(inputs, outputs, params){
     var out = outputs[0][0]; if (!out) return true;
@@ -99,7 +124,24 @@ class KDEngine extends AudioWorkletProcessor {
       // DC blocker and gentle saturation
       var hp = m - this.hpX + 0.995*this.hpY; this.hpX = m; this.hpY = hp;
       var o = hp*E.lvl*this.norm*2.4*(1 + 0.25*load);
-      out[s] = o/(1 + Math.abs(o)*0.6);
+      var syn = o/(1 + Math.abs(o)*0.6);
+      // recorded layer: grains taken from the rev-up (on throttle) and rev-down (off throttle) recordings at the matching pitch
+      var B = this.buf, rec = 0, mixT = B ? E.mix : 1;
+      this.mixS += (mixT - this.mixS)*0.0005;
+      if (B){
+        if (--this.gc <= 0){
+          this.gc = this.hop;
+          var fT = rpm/30*E.pf, wi = Math.max(0, Math.min(1, (58 - fT)/16))*(1 - 0.6*load), wa = (1 - wi)*load, wd = (1 - wi)*(1 - load);
+          var fa = Math.max(ACCF[0], Math.min(ACCF[ACCF.length-1], fT)), fd = Math.max(DCCF[DCCF.length-1], Math.min(DCCF[0], fT));
+          this.grain(B.acc, timeFor(ACCF, fa), Math.max(0.5, Math.min(2.4, fT/fa)), wa);
+          this.grain(B.dcc, timeFor(DCCF, fd), Math.max(0.5, Math.min(2.4, fT/fd)), wd);
+          this.grain(B.idle, 0.2 + this.rnd()*(B.idle.length/this.sr - 0.6), Math.max(0.6, Math.min(1.8, fT/41)), wi);
+        }
+        rec = this.grains();
+        var a = Math.min(1, E.lp/sr*Math.PI*2*(0.7 + 0.5*this.tone)); this.lpS += a*(rec - this.lpS); rec = this.lpS*(3.4 + 0.8*load);
+        rec = rec/(1 + Math.abs(rec)*0.4);
+      }
+      out[s] = syn*this.mixS + rec*(1 - this.mixS);
     }
     for (var c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);
     return true;
