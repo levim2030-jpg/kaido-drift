@@ -13,7 +13,7 @@ A.init = function(){
   if (A.ctx) { if (A.ctx.state==='suspended') A.ctx.resume(); return; }
   try { A.ctx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ return; }
   var c = A.ctx; A.master = c.createGain(); A.master.gain.value = A.vol; A.master.connect(c.destination);
-  A.comp = c.createDynamicsCompressor(); A.comp.threshold.value = -14; A.comp.ratio.value = 3; A.comp.connect(A.master);
+  A.comp = c.createDynamicsCompressor(); A.comp.threshold.value = -14; A.comp.ratio.value = 3; A.duckG = c.createGain(); A.comp.connect(A.duckG); A.duckG.connect(A.master);
   A.engine = A.makeEngine('i4'); A.other = A.makeEngine('i4');
   // tyre squeal: two narrow resonances fed by noise, low-passed so it squeals instead of hissing
   var src = c.createBufferSource(); src.buffer = noise(c); src.loop = true;
@@ -62,6 +62,7 @@ A.fx = function(slot, vol, rate){
   var len = slot >= 9 ? 0.5 : 0.15; s.start(t, slot*0.15, len);
 };
 A.engVol = 0.6;
+A.duck = function(v){ if (A.duckG) A.duckG.gain.setTargetAtTime(v, A.ctx.currentTime, 0.25); };
 A.setEngVol = function(v){ A.engVol = v; };
 // GTA-style lift-off: a burst of pops and crackles over the next half second
 A.crackle = function(strength){
