@@ -907,10 +907,28 @@ KD.buildCar = function(cfg, opts){
   var bodyY = Math.max(drop, tireTop - archTop + 0.006);
   body.position.y = bodyY;
 
+  // weaponized cars: guns, missile pods, armor bars, ram and mine box
+  var guns = [];
+  if (def.weap){
+    var gm = std(0x1c1d20, 0.8, 0.35), am = std(0x2b2d31, 0.6, 0.6);
+    var roofY = b.roof + 0.02, hoodY = b.hood + 0.05, frontZ = Z(0.97), roofZ = Z((b.rr + b.rf)/2);
+    function gun(x, y, z){ var g = new T.Group(); var housing = new T.Mesh(new T.BoxGeometry(0.16, 0.14, 0.42), gm); g.add(housing);
+      [-0.035, 0.035].forEach(function(o){ var bl = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 0.55, 8), gm); bl.rotation.x = Math.PI/2; bl.position.set(o, 0, 0.42); g.add(bl); });
+      g.position.set(x, y, z); shell.add(g); guns.push(g); return g; }
+    if (def.id==='bulwark'){ var tur = new T.Mesh(new T.CylinderGeometry(0.28, 0.32, 0.16, 16), am); tur.position.set(0, roofY + 0.08, roofZ); shell.add(tur); gun(-0.12, roofY + 0.22, roofZ + 0.1); gun(0.12, roofY + 0.22, roofZ + 0.1); }
+    else { [-1,1].forEach(function(sd){ gun(sd*W*0.26, hoodY, Z(b.c1 + 0.09)); }); }
+    if (def.weap.missiles){ [-1,1].forEach(function(sd){ var pod = new T.Mesh(new T.BoxGeometry(0.24, 0.2, 0.7), gm); pod.position.set(sd*W*(def.id==='bulwark' ? 0.36 : 0.27), roofY + 0.1, def.id==='bulwark' ? roofZ - 0.2 : roofZ - 0.05); shell.add(pod);
+      for (var mi=0; mi<4; mi++){ var tipM = new T.Mesh(new T.CircleGeometry(0.035, 8), std(0xd8263a, 0.2, 0.5)); tipM.position.set(pod.position.x + (mi%2 ? 0.05 : -0.05), pod.position.y + (mi<2 ? 0.045 : -0.045), pod.position.z + 0.351); shell.add(tipM); } }); }
+    if (def.weap.mines){ var mb = new T.Mesh(new T.BoxGeometry(W*0.5, 0.16, 0.22), gm); mb.position.set(0, b.tail - 0.25, Z(0) - 0.06); shell.add(mb); }
+    // ram bar and window armor
+    var ram = new T.Mesh(new T.BoxGeometry(W*0.92, 0.12, 0.12), am); ram.position.set(0, pr.bot(1) + 0.2, frontZ + 0.18); shell.add(ram);
+    [-0.32, 0.32].forEach(function(xx){ var up = new T.Mesh(new T.BoxGeometry(0.08, 0.42, 0.08), am); up.position.set(xx*W, pr.bot(1) + 0.38, frontZ + 0.16); shell.add(up); });
+  }
+
   var blob = new T.Mesh(new T.PlaneGeometry(W*1.25, len*1.08), new T.MeshBasicMaterial({map:KD.tex.glow, color:0x000000, transparent:true, opacity:0.6, depthWrite:false}));
   blob.rotation.x = -Math.PI/2; blob.position.y = 0.02; root.add(blob);
 
-  var api = { root:root, body:body, bodyY:bodyY, wheels:wheels, r:wr, def:def, flames:flames, nos:nos, glow:glow, cfg:cfg, lightMat:lightMat, tailMat:tailMat,
+  var api = { root:root, body:body, bodyY:bodyY, guns:guns, wheels:wheels, r:wr, def:def, flames:flames, nos:nos, glow:glow, cfg:cfg, lightMat:lightMat, tailMat:tailMat,
     lightsOn:false,
     setLights:function(on){ api.lightsOn = on; lightMat.emissiveIntensity = on ? 2.4 : 0.25; hlGlow.forEach(function(g2){ g2.visible = on && (b.lights!=='popup' || hlState.k > 0.6); }); tlGlow.forEach(function(g2){ g2.visible = on || api.braking; }); },
     setBrake:function(on){ api.braking = on; tailMat.emissiveIntensity = on ? 2.6 : (api.lightsOn ? 1.2 : 0.7); tlGlow.forEach(function(g2){ g2.visible = on || api.lightsOn; g2.material.opacity = on ? 1 : 0.55; g2.scale.set(on?0.75:0.5, on?0.45:0.3, 1); }); },
