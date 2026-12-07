@@ -150,7 +150,7 @@ KD.defaultCfg = function(carId){
     rim:0, rimColor:'#c9ccd0', rimFin:0, wheelSize:1.0, tireWidth:0.5, poke:0.3, stance:0.5, camber:0.3, whiteLetters:0, caliper:'#d42a2a',
     spoiler: c.id==='kei'||c.id==='hayate'||c.id==='ryu' ? 0 : 1, front: c.id==='kei' ? 0 : 1, kit:0, skirts:0, diffuser:0, exhaust:1,
     lights:'#fff4dc', glow:'off', smoke:'#e8e8e8', nos:'#3fa9ff',
-    interior:0, seats:0, cage:0, horn:0, exSound:1, engineSnd:0,
+    interior:0, seats:0, cage:0, horn:0, exSound:1, engineSnd:0, bounce:1,
     engine:1, turbo:1, weight:0, susp:1, steerAdd:1, grip:1, diffType:1, gearing:1, bottle:1 };
   if (c.livery != null) cfg.livery = c.livery;
   if (c.color3) cfg.paint3 = c.color3;
