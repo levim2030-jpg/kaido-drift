@@ -200,7 +200,7 @@ document.addEventListener('pointerdown', function(e){
   var t = e.target;
   if (t.closest('.sw button')) A.ui('color', Math.random());
   else if (t.closest('[data-tab]')) A.ui('tab');
-  else if (t.closest('[data-car]')) { var cid = t.closest('[data-car]').dataset.car; A.ui('select'); setTimeout(function(){ A.ui('rev', cid); }, 120); }
+  else if (t.closest('[data-car]')) { var cid = t.closest('[data-car]').dataset.car; A.ui('select'); setTimeout(function(){ A.ui('rev', cfgOf(cid)); }, 120); }
   else if (t.closest('[data-go="menu"],#lbLeave')) A.ui('back');
   else if (t.closest('.btn,.chip,.tcard,.maps button,.carbtn')) A.ui('click');
 }, true);
@@ -285,7 +285,7 @@ var FOCUS = { tint:[1.2,0.14,4.6,1.05,-0.2], banner:[0.12,0.32,4.6,1.15,0.6], pa
   livery:[1.57,0.08,7.6,0.6,0], number:[1.4,0.08,5.6,0.6,0],
   rim:[1.15,0.04,3.1,0.36,1], rimColor:[1.15,0.04,3.1,0.36,1], rimFin:[1.15,0.04,3.1,0.36,1], wheelSize:[1.25,0.05,3.6,0.38,1], tireWidth:[0.55,0.05,3.6,0.36,1], poke:[0.2,0.04,4.4,0.4,1], whiteLetters:[1.2,0.03,2.9,0.36,1], caliper:[1.05,0.04,2.9,0.36,1],
   stance:[0.02,0.03,5.6,0.45,0], camber:[0.02,0.03,5.2,0.42,0],
-  spoiler:[2.6,0.28,6,0.8,-0.6], diffuser:[3.0,0.06,5.2,0.35,-0.8], exhaust:[2.85,0.06,4.4,0.35,-1], exSound:[2.85,0.06,4.4,0.35,-1], smoke:[2.5,0.14,7,0.4,-0.5], nos:[2.9,0.08,5,0.4,-1],
+  spoiler:[2.6,0.28,6,0.8,-0.6], diffuser:[3.0,0.06,5.2,0.35,-0.8], exhaust:[2.85,0.06,4.4,0.35,-1], exSound:[2.85,0.06,4.4,0.35,-1], engineSnd:[0.5,0.45,5.6,0.7,1.1], smoke:[2.5,0.14,7,0.4,-0.5], nos:[2.9,0.08,5,0.4,-1],
   front:[0.4,0.1,5.4,0.4,1.2], skirts:[1.57,0.03,6.6,0.35,0], kit:[0.75,0.14,7.2,0.55,0], hood:[0.35,0.55,5.6,0.7,1.1], roof:[0.9,0.85,6,1.0,-0.2],
   lights:[0.3,0.08,5.6,0.55,1], glow:[1.2,0.03,7,0.2,0], interior:[1.25,0.55,4.4,1.0,0], seats:[1.25,0.6,4.0,1.0,0], cage:[1.3,0.5,4.6,1.1,-0.2], horn:[0.3,0.1,6,0.55,0.8] };
 var focusKey = null;
@@ -306,7 +306,7 @@ function carStats(cfg){
     + statRow('Steering', p.lock*57.3/70, Math.round(p.lock*57.3)+'°') + statRow('Nitrous', p.nosCap/5, p.nosCap.toFixed(1)+' s');
 }
 var DIFFCOL = { Easy:'#39d353', Medium:'#ffc83d', Hard:'#ff2d55' };
-var ENGNAME = { i3:'Inline-3', i4:'Inline-4', i6:'Inline-6', v6:'V6', rotary:'Twin-rotor' };
+var ENGNAME = { i3:'Inline-3', i4:'Inline-4', i6:'Inline-6', v6:'V6', rotary:'Rotary' };
 function renderSpec(){
   var d = KD.carDef(GAR.cur), c = curCfg();
   $('gspec').innerHTML = '<div class="sptop"><div><div class="sptag">'+esc(d.tag)+'</div><h3>'+esc(d.name)+'</h3></div><em style="color:'+DIFFCOL[d.diff]+';border-color:'+DIFFCOL[d.diff]+'">'+d.diff.toUpperCase()+'</em></div>'
@@ -394,23 +394,27 @@ function renderGarage(){
       +L('Differential')+chips('diffType',['Open','LSD','Welded'])+L('Gearing')+chips('gearing',['Short','Stock','Long'])+L('Nitrous bottle')+chips('bottle',['Small','Medium','Large'])
       +L('Result')+carStats(c)+'<div class="note" style="font-size:13px;color:var(--dim);margin-top:8px">Turbo adds power with lag. Welded diffs drift easily but push at low speed. Race suspension is sharper with less body roll. Short gears accelerate harder, long gears go faster.</div>';
   } else {
-    h = L('Exhaust sound')+chips('exSound', KD.EXSOUND)+L('Horn')+chips('horn', KD.HORNS)+'<div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="gRev" style="flex:1;justify-content:center">Rev engine</button><button class="btn" id="gHorn" style="flex:1;justify-content:center">Honk</button></div>';
+    var stockEng = ENGNAME[KD.carDef(GAR.cur).engine] || 'stock';
+    h = L('Engine sound')+'<div class="row" data-key="engineSnd" data-num="1">'+KD.ENGSND.map(function(en,i){ return '<button class="chip'+((c.engineSnd|0)===i?' on':'')+'" data-v="'+i+'">'+(i===0 ? 'Stock ('+esc(stockEng)+')' : esc(en[0]))+'</button>'; }).join('')+'</div>'
+      +'<div class="note" style="font-size:13px;color:var(--dim);margin-top:6px">Changes the sound only, like an engine sound swap. Tap a sound to hear it.</div>'
+      +L('Exhaust sound')+chips('exSound', KD.EXSOUND)+L('Horn')+chips('horn', KD.HORNS)+'<div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="gRev" style="flex:1;justify-content:center">Rev engine</button><button class="btn" id="gHorn" style="flex:1;justify-content:center">Honk</button></div>';
   }
   $('gbody').innerHTML = h;
   if (gTab!=='Car') $('gspec').classList.remove('on');
-  if ($('gRev')) $('gRev').onclick = function(){ A.init(); A.ui('rev', GAR.cur); };
+  if ($('gRev')) $('gRev').onclick = function(){ A.init(); A.ui('rev', curCfg()); };
   if ($('gHorn')) $('gHorn').onclick = function(){ A.init(); A.horn(curCfg().horn); };
 }
 $('gtabs').addEventListener('click', function(e){ var b = e.target.closest('[data-tab]'); if (!b) return; setTab(b.dataset.tab); });
 $('gbody').addEventListener('click', function(e){
   var car = e.target.closest('[data-car]');
-  if (car){ GAR.cur = car.dataset.car; saveGar(); rebuildPreview(); document.querySelectorAll('.carbtn').forEach(function(x){ x.classList.toggle('on', x===car); }); renderSpec(); var sm = document.querySelector('.specmob'); if (sm) sm.innerHTML = L('Current build')+carStats(curCfg()); gOrbit.auto = true; A.ui('rev', GAR.cur); return; }
+  if (car){ GAR.cur = car.dataset.car; saveGar(); rebuildPreview(); document.querySelectorAll('.carbtn').forEach(function(x){ x.classList.toggle('on', x===car); }); renderSpec(); var sm = document.querySelector('.specmob'); if (sm) sm.innerHTML = L('Current build')+carStats(curCfg()); gOrbit.auto = true; return; }
   var b = e.target.closest('[data-v]'); if (!b || b.tagName==='INPUT') return;
   var wrap = b.parentElement, key = wrap.dataset.key; if (!key) return;
   focusPart(key);
   curCfg()[key] = wrap.dataset.num ? +b.dataset.v : b.dataset.v;
   saveGar(); rebuildPreview(); renderGarage();
   if (key==='horn') A.horn(curCfg().horn);
+  if (key==='engineSnd' || key==='exSound'){ A.init(); A.ui('rev', curCfg()); }
 });
 $('gbody').addEventListener('input', function(e){
   var el = e.target, key = el.dataset.key; if (!key) return;
@@ -603,7 +607,7 @@ function updateCarVisual(ent, s, dt, flags){
   ent.vf = (ent.vf||0) + clamp(((s.wf||0) - (ent.pf==null?(s.wf||0):ent.pf)), -cap, cap); ent.pf = s.wf||0;
   ent.vr = (ent.vr||0) + clamp(((s.wr!=null?s.wr:s.wf||0) - (ent.pr==null?(s.wr!=null?s.wr:s.wf||0):ent.pr)), -cap, cap); ent.pr = s.wr!=null?s.wr:(s.wf||0);
   m.wheels.forEach(function(w){ if (w.front) w.pivot.rotation.y = s.delta||0; w.spin.rotation.x = w.front ? ent.vf : ent.vr; });
-  var bf = (s.backfire||0) > 0 && Math.random() > 0.3;
+  var bf = (s.backfire||0) > 0 && Math.random() > 0.3 && A.engineOf(ent.cfg)!=='ev';
   m.flames.forEach(function(f){ f.visible = bf; if (bf){ var fs = 0.35+Math.random()*0.45; f.scale.set(fs*0.7, fs, fs); } });
   m.nos.forEach(function(f){ f.visible = !!s.nos; if (s.nos){ var k = 0.75+Math.random()*0.35; f.scale.set(0.45*k, 0.9*k, 1); } });
   m.setBrake(!!s.brake);
@@ -875,8 +879,8 @@ function updateGame(dt){
   }
   c.impact = imp;
   if (c.impact > 2.5) A.burst(180 + c.impact*20, 0.3, Math.min(0.8, c.impact*0.08));
-  if (c.backfire > 0.1 && Math.random() < 0.3) A.burst(900, 0.08, 0.25 + (c.cfg.exSound||0)*0.1, 'bandpass');
-  if (c.blowoff){ c.blowoff = false; A.burst(3500, 0.35, 0.18, 'highpass'); }
+  if (c.backfire > 0.1 && Math.random() < 0.3 && A.engineOf(c.cfg)!=='ev') A.burst(900, 0.08, 0.25 + (c.cfg.exSound||0)*0.1, 'bandpass');
+  if (c.blowoff){ c.blowoff = false; if (A.engineOf(c.cfg)!=='ev') A.burst(3500, 0.35, 0.18, 'highpass'); }
   if (cur==='game') A.nos(c.nosOn);
   if (g.bots.length){
     var pm = (playerProgress() - trk.N)*trk.ds;
@@ -908,8 +912,8 @@ function updateGame(dt){
   sky.position.copy(camera.position);
   updateCamera(dt);
   var near = null;
-  if (g.bots.length || Object.keys(g.rem).length){ var best = 1e9; g.bots.forEach(function(b){ var d = Math.hypot(b.x-c.x, b.z-c.z); if (d < best){ best = d; near = { d:d, rpm:3000 + b.speed*60, type:A.engineFor(b.cfg.car) }; } });
-    Object.keys(g.rem).forEach(function(k){ var e = g.rem[k]; if (!e.state) return; var d = Math.hypot(e.state.x-c.x, e.state.z-c.z); if (d < best){ best = d; near = { d:d, rpm:e.state.rpm, type:A.engineFor(e.cfg.car) }; } }); }
+  if (g.bots.length || Object.keys(g.rem).length){ var best = 1e9; g.bots.forEach(function(b){ var d = Math.hypot(b.x-c.x, b.z-c.z); if (d < best){ best = d; near = { d:d, rpm:3000 + b.speed*60, type:A.engineOf(b.cfg) }; } });
+    Object.keys(g.rem).forEach(function(k){ var e = g.rem[k]; if (!e.state) return; var d = Math.hypot(e.state.x-c.x, e.state.z-c.z); if (d < best){ best = d; near = { d:d, rpm:e.state.rpm, type:A.engineOf(e.cfg) }; } }); }
   if (cur==='game') A.update(c, c.cfg, dt, slip, spd, near);
   // HUD
   var kmh = spd*3.6, sv = S.units==='mph' ? kmh*0.6214 : kmh;
