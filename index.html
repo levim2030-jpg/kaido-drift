@@ -241,7 +241,7 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 <section id="scr-lobby" class="screen">
   <div class="sheet" style="width:min(980px,96vw)">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
-      <div><div class="label" style="margin-top:0">Lobby code</div><div class="roomcode" id="lbCode">-----</div></div>
+      <div><div class="label" style="margin-top:0">Lobby code</div><div class="roomcode" id="lbCode">-----</div><div class="lbnet" id="lbNet"></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="lbCopy">Copy code</button><button class="btn" id="lbLink">Copy invite link</button></div>
     </div>
     <div class="lobby">
@@ -288,6 +288,7 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}
 .toast{position:absolute;left:50%;top:26vh;transform:translateX(-50%);font-family:"Dela Gothic One";font-size:clamp(22px,3.4vw,34px);text-align:center;white-space:nowrap;text-shadow:0 2px 14px rgba(0,0,0,.7);transition:opacity .3s, transform .3s}
 .toast.hide{opacity:0;transform:translate(-50%,-12px)}
 .score{position:absolute;left:clamp(14px,3vw,30px);bottom:clamp(14px,3vh,30px)}
+.lbnet{font:600 12px 'Chakra Petch',Arial,sans-serif;color:var(--dim);margin-top:4px;letter-spacing:.02em}.lbnet.good{color:#4ade80}.lbnet.ok{color:#ffc83d}.lbnet.slow{color:#ff6b6b}
 .hydhint{position:absolute;left:clamp(14px,3vw,30px);bottom:calc(clamp(14px,3vh,30px) + 74px);display:none;align-items:center;gap:8px;font:600 13px 'Chakra Petch',Arial,sans-serif;color:#e8eaf0;background:rgba(7,8,12,.55);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 10px}.hydhint.on{display:flex}.hydhint b{display:inline-block;min-width:20px;text-align:center;border:1px solid rgba(255,255,255,.5);border-radius:4px;padding:0 5px;color:#ffc83d}
 .score .t{font-size:13px;color:var(--dim)}
 .score .n{font-family:"Dela Gothic One";font-size:30px;line-height:1.1}
