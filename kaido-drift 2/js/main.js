@@ -898,6 +898,7 @@ $('onCode').addEventListener('keydown', function(e){ if (e.key==='Enter') $('onJ
 var mapsBuilt = false;
 function renderLobby(){
   if (!N.lobby) return;
+  netLine();
   var L0 = N.lobby, me = N.player(N.me), host = N.isHost;
   $('lbCode').textContent = L0.code;
   $('lbCount').textContent = L0.players.length+' / '+N.MAX;
@@ -948,6 +949,16 @@ N.on('end', function(){ clearGame(); mapsBuilt = false; show('lobby'); renderLob
 N.on('closed', function(reason){ clearGame(); clearHash(); openOnline(); $('onErr').textContent = reason; });
 N.on('ev', function(ev){ KD.Combat.onEvent(ev); });
 N.on('status', function(s){ if (cur==='lobby') $('lbErr').textContent = s; });
+N.on('joining', function(s){ if (cur==='online') $('onErr').textContent = s; });
+// connection line in the lobby: direct or backup relay, and the ping to the host
+function netLine(){
+  var el = $('lbNet'); if (!el || !N.lobby) return;
+  var i = N.netInfo();
+  if (i.host) el.textContent = (i.direct ? 'Hosting' : 'Hosting on the backup connection') + (i.relayPlayers ? ' · '+i.relayPlayers+' on backup' : '') + (i.relayOk || i.direct ? '' : ' · backup unavailable');
+  else el.textContent = (i.via==='relay' ? 'Backup connection' : 'Direct connection') + (i.ping != null ? ' · ping '+i.ping+' ms' : '');
+  el.className = 'lbnet' + (!i.host && i.ping != null ? (i.ping < 90 ? ' good' : i.ping < 200 ? ' ok' : ' slow') : '');
+}
+N.on('net', netLine);
 function mpRows(){
   var rows = [];
   if (!N.lobby) return rows;
