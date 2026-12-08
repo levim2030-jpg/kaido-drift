@@ -150,6 +150,19 @@ KD.buildTrack = function(def){
 function scenery(trk, group){
   var def = trk.def, th = trk.theme, N = trk.N, X=trk.X, Z=trk.Z, H=trk.H, TX=trk.TX, TZ=trk.TZ, wo = trk.wallOff;
   var dummy = new T.Object3D(), rnd = mulberry(def.id.length*977);
+  // distance from a point to the nearest part of the road centre line (any part of the track)
+  function latDist(x, z){ var best = 1e9; for (var li=0; li<N; li++){ var dx = X[li]-x, dz = Z[li]-z, d = dx*dx + dz*dz; if (d < best) best = d; } return Math.sqrt(best); }
+  // true when something of this radius at (x, z) stays outside the walls, with a little gap
+  function clearOf(x, z, rad){ return latDist(x, z) - rad > wo + 1.5; }
+  // true when a w x d rectangle centred at (x, z) and turned by ang stays clear of the road everywhere
+  function boxClear(x, z, w, d, ang){
+    var c = Math.cos(ang), s = Math.sin(ang);
+    for (var u=-1; u<=1; u+=0.5) for (var v=-1; v<=1; v+=0.5){
+      var lx = u*w/2, lz = v*d/2, px = x + lx*c + lz*s, pz = z - lx*s + lz*c;
+      if (latDist(px, pz) < wo + 1.5) return false;
+    }
+    return true;
+  }
   function freeSpot(x, z, minD){ return trk.nearestGlobal(x, z, 2).d > minD; }
   if (th.tree==='pine' || th.tree==='sakura'){
     var count = th.tree==='pine' ? 900 : 520, pts = [];
@@ -179,6 +192,7 @@ function scenery(trk, group){
   var glowMat = new T.SpriteMaterial({map:KD.tex.glow, color:0xffc070, blending:T.AdditiveBlending, depthWrite:false, transparent:true, opacity: th.night?0.8:0.25});
   for (var l=0;l<lampN;l++){
     var q2 = Math.floor(l*N/lampN), sd2 = l%2?1:-1, o2 = wo+1.2, lx = X[q2]+TZ[q2]*sd2*o2, lz = Z[q2]-TX[q2]*sd2*o2;
+    if (latDist(lx, lz) < wo + 0.6){ dummy.scale.set(0,0,0); dummy.updateMatrix(); poles.setMatrixAt(l, dummy.matrix); heads.setMatrixAt(l, dummy.matrix); continue; }
     dummy.rotation.set(0, trk.HD[q2], 0); dummy.scale.set(1,1,1);
     dummy.position.set(lx, H[q2]+3.5, lz); dummy.updateMatrix(); poles.setMatrixAt(l, dummy.matrix);
     var hx = lx - TZ[q2]*sd2*1.0, hz = lz + TX[q2]*sd2*1.0;
@@ -209,7 +223,6 @@ function scenery(trk, group){
       crane.position.set(X[q4]+TZ[q4]*(wo+40), -0.5, Z[q4]-TX[q4]*(wo+40)); crane.rotation.y = trk.HD[q4]; group.add(crane);
     }
   }
-  function latDist(x, z){ var best = 1e9; for (var li=0; li<N; li+=2){ var dx = X[li]-x, dz = Z[li]-z, d = dx*dx + dz*dz; if (d < best) best = d; } return Math.sqrt(best); }
   if (def.theme==='city'){
     // downtown blocks with lit windows on both sides of the street
     var wc = document.createElement('canvas'); wc.width = 64; wc.height = 128; var wg = wc.getContext('2d'); wg.fillStyle = '#0c0d14'; wg.fillRect(0,0,64,128);
@@ -219,14 +232,14 @@ function scenery(trk, group){
     var nb = 140, bmesh = new T.InstancedMesh(new T.BoxGeometry(1,1,1), bm, nb), dm = new T.Object3D(), rb = mulberry(7), placed2 = 0;
     for (var bi=0; bi<nb*3 && placed2<nb; bi++){
       var qb = Math.floor(rb()*N), sdb = rb()<0.5?-1:1, ob = wo + 9 + rb()*30, bx = X[qb] + TZ[qb]*ob*sdb, bz = Z[qb] - TX[qb]*ob*sdb;
-      if (latDist(bx, bz) < wo + 6) continue;
       var bw = 10 + rb()*14, bh = 12 + rb()*60, bd = 10 + rb()*14;
+      if (!boxClear(bx, bz, bw, bd, trk.HD[qb])) continue;
       dm.position.set(bx, bh/2 - 0.5, bz); dm.rotation.set(0, trk.HD[qb], 0); dm.scale.set(bw, bh, bd); dm.updateMatrix(); bmesh.setMatrixAt(placed2++, dm.matrix);
     }
     bmesh.count = placed2; group.add(bmesh);
     // neon signs
     var neon = ['#ff2d55','#38e1ff','#b388ff','#ffd23f'];
-    for (var ni=0; ni<24; ni++){ var qn = Math.floor(ni*N/24), sdn = ni%2 ? 1 : -1, sgn = new T.Mesh(new T.PlaneGeometry(6, 1.6), new T.MeshBasicMaterial({ color:neon[ni%4] })); sgn.position.set(X[qn] + TZ[qn]*(wo+3)*sdn, 6 + (ni%3)*2, Z[qn] - TX[qn]*(wo+3)*sdn); sgn.rotation.y = trk.HD[qn] + (sdn>0 ? -Math.PI/2 : Math.PI/2); group.add(sgn); }
+    for (var ni=0; ni<24; ni++){ var qn = Math.floor(ni*N/24), sdn = ni%2 ? 1 : -1; if (!clearOf(X[qn] + TZ[qn]*(wo+3)*sdn, Z[qn] - TX[qn]*(wo+3)*sdn, 2.5)) continue; var sgn = new T.Mesh(new T.PlaneGeometry(6, 1.6), new T.MeshBasicMaterial({ color:neon[ni%4] })); sgn.position.set(X[qn] + TZ[qn]*(wo+3)*sdn, 6 + (ni%3)*2, Z[qn] - TX[qn]*(wo+3)*sdn); sgn.rotation.y = trk.HD[qn] + (sdn>0 ? -Math.PI/2 : Math.PI/2); group.add(sgn); }
   }
   if (def.theme==='desert'){
     // red rock formations and mesas
@@ -234,15 +247,17 @@ function scenery(trk, group){
     var rocks = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), rm2, 160), dr = new T.Object3D(), np2 = 0;
     for (var ri=0; ri<500 && np2<160; ri++){
       var qr = Math.floor(rr2()*N), sdr = rr2()<0.5?-1:1, orr = wo + 8 + rr2()*120, rx = X[qr] + TZ[qr]*orr*sdr, rz = Z[qr] - TX[qr]*orr*sdr;
-      if (latDist(rx, rz) < wo + 5) continue;
       var big = rr2() < 0.15, sc = big ? 14 + rr2()*20 : 1.5 + rr2()*5;
+      if (!clearOf(rx, rz, sc*1.05)) continue;
       dr.position.set(rx, (big ? sc*0.8 : sc*0.4) - 0.5, rz); dr.rotation.set(rr2()*3, rr2()*3, rr2()*3); dr.scale.set(sc, big ? sc*1.8 : sc*0.8, sc); dr.updateMatrix(); rocks.setMatrixAt(np2++, dr.matrix);
     }
     rocks.count = np2; rocks.castShadow = true; group.add(rocks);
   }
   if (def.theme==='sakura'){
     var gs = new T.Mesh(new T.BoxGeometry(60,8,12), new T.MeshStandardMaterial({color:0xdadde2, roughness:0.7}));
-    var q5 = 12; gs.position.set(X[q5]+TZ[q5]*(wo+12), 3.5, Z[q5]-TX[q5]*(wo+12)); gs.rotation.y = trk.HD[q5] + Math.PI/2; group.add(gs);
+    var q5 = 12, gOff = wo + 12;
+    for (var tries=0; tries<N; tries++){ var qq = (12 + tries*3) % N; if (boxClear(X[qq]+TZ[qq]*gOff, Z[qq]-TX[qq]*gOff, 60, 12, trk.HD[qq] + Math.PI/2)){ q5 = qq; break; } }
+    gs.position.set(X[q5]+TZ[q5]*gOff, 3.5, Z[q5]-TX[q5]*gOff); gs.rotation.y = trk.HD[q5] + Math.PI/2; group.add(gs);
     var roofS = new T.Mesh(new T.BoxGeometry(62,0.6,14), new T.MeshStandardMaterial({color:0xd8263a})); roofS.position.copy(gs.position); roofS.position.y=9; roofS.rotation.y=gs.rotation.y; group.add(roofS);
   }
 }
