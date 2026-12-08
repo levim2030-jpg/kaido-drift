@@ -1,0 +1,16 @@
+{
+  "name": "Kaido Drift",
+  "short_name": "Kaido Drift",
+  "description": "Free online drifting game. Tune your car and drift with friends.",
+  "start_url": "/kaido-drift/",
+  "scope": "/kaido-drift/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0b0c10",
+  "theme_color": "#0b0c10",
+  "icons": [
+    { "src": "/kaido-drift/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/kaido-drift/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/kaido-drift/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
