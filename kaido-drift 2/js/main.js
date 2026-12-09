@@ -955,7 +955,7 @@ function netLine(){
   var el = $('lbNet'); if (!el || !N.lobby) return;
   var i = N.netInfo();
   if (i.host) el.textContent = (i.direct ? 'Hosting' : 'Hosting on the backup connection') + (i.relayPlayers ? ' · '+i.relayPlayers+' on backup' : '') + (i.relayOk || i.direct ? '' : ' · backup unavailable');
-  else el.textContent = (i.via==='relay' ? 'Backup connection' : 'Direct connection') + (i.ping != null ? ' · ping '+i.ping+' ms' : '');
+  else el.textContent = (i.via==='relay' ? (i.cf ? 'Relay connection' : 'Backup connection (slow)') : 'Direct connection') + (i.ping != null ? ' · ping '+i.ping+' ms' : '');
   el.className = 'lbnet' + (!i.host && i.ping != null ? (i.ping < 90 ? ' good' : i.ping < 200 ? ' ok' : ' slow') : '');
 }
 N.on('net', netLine);
