@@ -1,6 +1,7 @@
 // Kaido Drift - online lobbies over WebRTC (PeerJS). Host-relayed star, up to 14 players.
 // When a direct WebRTC link can't be made (VPNs, strict routers, blocked UDP), players fall back to a
-// backup relay: small JSON messages through a free public MQTT broker over secure WebSockets.
+// backup relay: small JSON messages through our own Cloudflare relay (secure WebSocket on port 443, close to
+// India), with free public MQTT brokers as a last resort.
 (function(){
 var N = KD.net = { MAX:14, peer:null, isHost:false, me:null, code:null, lobby:null, remotes:{}, conns:{}, ctl:null, st:null, handlers:{}, status:'', via:null, ping:null };
 var PREFIX = 'kaido-drift-v2-', HEX = /^#[0-9a-fA-F]{6}$/, ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -44,10 +45,39 @@ function mqttConnect(url, onMsg){
     ws.onclose = function(){ var was = m.open; m.open = false; clearInterval(pingT); if (!ok){ clearTimeout(t); rej(new Error('closed')); } else if (was && m.onclose) m.onclose(); };
   });
 }
-// connect to every broker that answers (in parallel); resolves with the working ones, fastest first
-function relayConnectAll(onMsg){
-  var got = [];
-  return Promise.all(BROKERS.map(function(u){ return mqttConnect(u, onMsg).then(function(m){ got.push(m); }, function(){}); })).then(function(){ return got; });
+// our own relay (Cloudflare Worker): one room per lobby code, so it needs to know the code, the role and,
+// for players, their relay id. It behaves like an MQTT broker object to the rest of this file.
+var CF_RELAY = window.KD_CF_RELAY || 'wss://kaido-relay.kaido-drift.workers.dev';
+function cfConnect(base, onMsg, role){
+  return new Promise(function(res, rej){
+    if (!base || !R.code) return rej(new Error('off'));
+    var url = base + '/room/' + R.code + '?role=' + role + (role === 'client' ? '&id=' + R.rid : ''), ws, ok = false, pingT = 0;
+    try { ws = new WebSocket(url); } catch(e){ return rej(e); }
+    var m = { url:base, cf:true, role:role, open:false, onclose:null };
+    function send(t){ if (ws.readyState === 1) try { ws.send(t); } catch(e){} }
+    m.pub = function(topic, text){
+      if (role === 'host'){ var i = topic.lastIndexOf('/c/'); if (i >= 0) send(topic.slice(i + 3) + '|' + text); }
+      else send(text);
+    };
+    m.sub = function(){};
+    m.close = function(){ m.onclose = null; m.open = false; clearInterval(pingT); try { ws.close(1000); } catch(e){} };
+    var t = setTimeout(function(){ if (!ok){ try { ws.close(); } catch(e){} rej(new Error('timeout')); } }, 6000);
+    ws.onopen = function(){ ok = true; clearTimeout(t); m.open = true; if (role === 'host') pingT = setInterval(function(){ send('k'); }, 25000); res(m); };
+    ws.onmessage = function(ev){ if (typeof ev.data === 'string') try { onMsg(m, '', ev.data); } catch(e){ console.error(e); } };
+    ws.onerror = function(){ if (!ok){ clearTimeout(t); rej(new Error('ws')); } };
+    ws.onclose = function(){ var was = m.open; m.open = false; clearInterval(pingT); if (!ok){ clearTimeout(t); rej(new Error('closed')); } else if (was && m.onclose) m.onclose(); };
+  });
+}
+function connectOne(u, onMsg, role){ return u === CF_RELAY ? cfConnect(u, onMsg, role) : mqttConnect(u, onMsg); }
+// Hosts listen on every relay that answers. Players use our own relay when it answers (low ping) and only
+// fall back to the public brokers when it doesn't.
+function relayConnectAll(onMsg, role){
+  var got = [], urls = (CF_RELAY ? [CF_RELAY] : []).concat(BROKERS);
+  return Promise.all(urls.map(function(u){ return connectOne(u, onMsg, role).then(function(m){ got.push(m); }, function(){}); })).then(function(){
+    var cf = got.filter(function(m){ return m.cf; });
+    if (role === 'client' && cf.length){ got.forEach(function(m){ if (!m.cf) m.close(); }); return cf; }
+    return got;
+  });
 }
 var R = { brokers:[], code:null, rid:null, client:null, lastHost:0, watch:0 };
 function relayConn(id, label){   // looks like a PeerJS DataConnection to the rest of the code
@@ -106,7 +136,7 @@ N.host = function(name, cfg){
     // the host always listens on the backup relay too, so friends who can't connect directly still get in
     function relayHost(code){
       R.code = code;
-      return relayConnectAll(hostRelayMsg).then(function(ms){
+      return relayConnectAll(hostRelayMsg, 'host').then(function(ms){
         R.brokers = ms;
         ms.forEach(function(m){ m.sub(TOPIC + code + '/h'); m.onclose = function(){ hostRelayReconnect(m.url); }; });
         clearInterval(R.watch); R.watch = setInterval(hostRelayWatch, 2000);
@@ -147,7 +177,7 @@ function hostRelayReconnect(url){
   if (!N.isHost || !R.code) return;
   setTimeout(function(){
     if (!N.isHost || !R.code) return;
-    mqttConnect(url, hostRelayMsg).then(function(m){
+    connectOne(url, hostRelayMsg, 'host').then(function(m){
       R.brokers = R.brokers.filter(function(b){ return b.url !== url; }).concat([m]);
       m.sub(TOPIC + R.code + '/h'); m.onclose = function(){ hostRelayReconnect(url); };
     }, function(){ hostRelayReconnect(url); });
@@ -170,8 +200,8 @@ function hostRelayWatch(){   // relay players have no 'close' event: drop them w
   emit('net', netInfo());
 }
 function netInfo(){
-  if (N.isHost){ var n = 0; Object.keys(N.conns).forEach(function(id){ if (N.conns[id].relay) n++; }); return { host:true, relayPlayers:n, relayOk:R.brokers.some(function(m){ return m.open; }), direct:!!N.peer }; }
-  return { host:false, via:N.via, ping:N.ping };
+  if (N.isHost){ var n = 0; Object.keys(N.conns).forEach(function(id){ if (N.conns[id].relay) n++; }); return { host:true, relayPlayers:n, relayOk:R.brokers.some(function(m){ return m.open; }), cfOk:R.brokers.some(function(m){ return m.cf && m.open; }), direct:!!N.peer }; }
+  return { host:false, via:N.via, ping:N.ping, cf:!!(R.client && R.client.cf) };
 }
 N.netInfo = netInfo;
 function errText(e){
@@ -334,7 +364,7 @@ N.join = function(code, name, cfg){
         if (R.client !== m) return;
         R.lastHost = performance.now();
         if (o.l === 'st') clientSt(o.d); else clientCtl(o.d);
-      }).then(function(ms){
+      }, 'client').then(function(ms){
         if (done){ ms.forEach(function(m){ if (m !== R.client) m.close(); }); return; }
         relayMs = ms;
         if (!ms.length){ if (!peer) fail('Could not reach any game server. Check your internet and try again.'); return; }
@@ -345,7 +375,7 @@ N.join = function(code, name, cfg){
         setTimeout(function(){ if (!done && (noDirectLobby || !peer)) fail('No lobby with that code. Check the code and try again.'); }, 9000);
       });
     }
-    var relayT = setTimeout(tryRelay, N.available() ? 6000 : 0);
+    var relayT = setTimeout(tryRelay, N.available() ? 4000 : 0);
     if (N.available()) tryDirect();
   });
 };
